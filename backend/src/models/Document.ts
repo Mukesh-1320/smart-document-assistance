@@ -1,0 +1,66 @@
+import mongoose, { Document as MongooseDocument, Schema } from "mongoose";
+
+export interface IDocument extends MongooseDocument {
+  title: string;
+  fileName: string;
+  fileType: string;
+  filePath: string;
+  userId: mongoose.Types.ObjectId;
+   extractedText?: string;
+  status: string;
+  summary?: string;
+}
+
+const documentSchema =
+  new Schema<IDocument>(
+    {
+      title: {
+        type: String,
+        required: true,
+      },
+
+      fileName: {
+        type: String,
+        required: true,
+      },
+
+      fileType: {
+        type: String,
+        required: true,
+      },
+
+      filePath: {
+        type: String,
+        required: true,
+      },
+
+      userId: {
+        type: Schema.Types.ObjectId,
+        ref: "User",
+        required: true,
+      },
+
+      extractedText: {
+        type: String,
+      },
+
+      summary: {
+        type: String,
+        default: "",
+      },
+
+      status: {
+        type: String,
+        default: "uploaded",
+      },
+    },
+    {
+      timestamps: true,
+    }
+  );
+
+
+export default mongoose.model<IDocument>(
+  "Document",
+  documentSchema
+);

@@ -1,0 +1,81 @@
+import { GoogleGenAI } from "@google/genai";
+
+// Models come from .env, e.g. GEMINI_MODELS=gemini-3.5-flash-lite
+const getModels = (): string[] =>
+  (process.env.GEMINI_MODELS || "gemini-3.5-flash-lite")
+    .split(",")
+    .map((m) => m.trim())
+    .filter(Boolean);
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Created when first used, so .env is already loaded by then
+let client: GoogleGenAI | null = null;
+const getClient = (): GoogleGenAI => {
+  if (!client) {
+    client = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
+  }
+  return client;
+};
+
+// Tries each model, and retries when Gemini is busy
+const generateText = async (prompt: string): Promise<string> => {
+  const ai = getClient();
+  let lastError: unknown;
+
+  for (const model of getModels()) {
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        const response = await ai.models.generateContent({
+          model,
+          contents: prompt,
+        });
+        return response.text ?? "";
+      } catch (error: any) {
+        lastError = error;
+
+        // Model not found or retired: move on to the next model
+        if (error?.status === 404) break;
+
+        // Busy (503) or rate limited (429): wait, then try again
+        if (error?.status === 503 || error?.status === 429) {
+          await sleep(1000 * attempt);
+          continue;
+        }
+
+        throw error;
+      }
+    }
+  }
+
+  throw lastError;
+};
+
+// Generate Summary
+export const generateSummary = async (text: string) => {
+  return generateText(`
+Summarize the following document in clear concise points:
+
+${text}
+`);
+};
+
+//Ask a question about a document
+export const askDocumentQuestion = async (
+  documentText: string,
+  question: string,
+) => {
+  return generateText(`
+You are a document assistant.
+
+Document:
+${documentText}
+
+Question:
+${question}
+
+Answer only using information from the document.
+If the answer is not present, say:
+"Information not found in the document."
+`);
+};
