@@ -1,3 +1,4 @@
+@import url("https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,500;1,9..144,300;1,9..144,500&family=DM+Sans:wght@400;500;600&display=swap");
 @import "tailwindcss";
 
 :root {
@@ -9,12 +10,179 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
 body {
-  background: var(--background);
+  background-color: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+  font-style: normal;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+
+
+/* =========================================================
+   SmartDocs AI – home page styles
+   ========================================================= */
+
+.sd-root { font-family: "DM Sans", system-ui, sans-serif; }
+.sd-serif { font-family: "Fraunces", Georgia, serif; font-weight: 400; letter-spacing: -0.02em; }
+
+/* ---------- Paper grain ---------- */
+.sd-grain {
+  opacity: 0.07;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+
+/* ---------- Hero: cursor glow + blobs ---------- */
+.sd-glow {
+  background: radial-gradient(520px circle at var(--mx, 70%) var(--my, 20%), rgba(228, 87, 46, 0.16), transparent 60%);
+  transition: background 0.2s;
+}
+.sd-blob { position: absolute; border-radius: 50%; filter: blur(70px); opacity: 0.5; pointer-events: none; }
+.sd-blob-a { width: 340px; height: 340px; background: #f2c9a8; top: -80px; right: 8%; animation: sd-drift 14s ease-in-out infinite; }
+.sd-blob-b { width: 280px; height: 280px; background: #cfd9c3; bottom: 0; left: -60px; animation: sd-drift 18s ease-in-out infinite reverse; }
+@keyframes sd-drift {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(40px, 30px) scale(1.12); }
+}
+
+/* ---------- Headline reveal ---------- */
+.sd-line { display: block; overflow: hidden; padding-bottom: 0.08em; }
+.sd-line-in { display: inline-block; transform: translateY(110%); animation: sd-rise 1s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+@keyframes sd-rise { to { transform: translateY(0); } }
+
+.sd-fade-up { opacity: 0; transform: translateY(24px); animation: sd-fade 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; animation-delay: 0.2s; }
+@keyframes sd-fade { to { opacity: 1; transform: translateY(0); } }
+
+/* hand-drawn underline */
+.sd-underline::after {
+  content: ""; position: absolute; left: 0; bottom: -0.05em; height: 0.12em; width: 100%;
+  background: #e4572e; border-radius: 99px; transform: scaleX(0); transform-origin: left;
+  animation: sd-draw 0.9s 0.9s cubic-bezier(0.6, 0, 0.2, 1) forwards;
+}
+@keyframes sd-draw { to { transform: scaleX(1); } }
+
+/* ---------- Buttons & links ---------- */
+.sd-btn {
+  display: inline-flex; align-items: center; gap: 0.6rem; padding: 1rem 1.8rem; border-radius: 999px;
+  background: #1c1a16; color: #f3eee4; font-weight: 500; position: relative; overflow: hidden;
+  transition: transform 0.3s, box-shadow 0.3s;
+}
+.sd-btn::before {
+  content: ""; position: absolute; inset: 0; background: #e4572e; transform: translateY(101%);
+  transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.sd-btn > * { position: relative; z-index: 1; }
+.sd-btn:hover::before { transform: translateY(0); }
+.sd-btn:hover { transform: translateY(-2px); box-shadow: 0 14px 30px -10px rgba(228, 87, 46, 0.55); }
+.sd-btn-light { background: #f3eee4; color: #1c1a16; }
+.sd-btn-light:hover { color: #fff; }
+
+.sd-link { position: relative; color: #1c1a16; font-weight: 500; padding-bottom: 2px; }
+.sd-link::after {
+  content: ""; position: absolute; left: 0; bottom: 0; height: 1px; width: 100%;
+  background: currentColor; transform-origin: right; transition: transform 0.4s;
+}
+.sd-link:hover::after { transform: scaleX(0); transform-origin: left; }
+.sd-link-light { color: #f3eee4; }
+
+/* ---------- Paper stack ---------- */
+.sd-page { position: absolute; border-radius: 18px; background: #fbf8f1; border: 1px solid rgba(28, 26, 22, 0.1); box-shadow: 0 30px 60px -30px rgba(28, 26, 22, 0.35); }
+.sd-page-1 { inset: 20px 30px 60px 10px; padding: 28px; z-index: 3; }
+.sd-page-2 { inset: 34px 14px 74px 34px; transform: rotate(5deg); background: #efe7d6; z-index: 2; }
+.sd-page-3 { inset: 48px 0 88px 52px; transform: rotate(10deg); background: #e4d9c0; z-index: 1; }
+.sd-float { animation: sd-float 6s ease-in-out infinite; }
+@keyframes sd-float {
+  0%, 100% { transform: translateY(0) rotate(-1.5deg); }
+  50% { transform: translateY(-12px) rotate(-0.5deg); }
+}
+
+.sd-skel { height: 10px; border-radius: 99px; background: #e7dfcd; position: relative; overflow: hidden; }
+.sd-skel::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.7), transparent);
+  transform: translateX(-100%); animation: sd-shimmer 2.8s infinite;
+}
+@keyframes sd-shimmer { to { transform: translateX(100%); } }
+.sd-hl { background: linear-gradient(90deg, #f2a07f 0 0) no-repeat, #e7dfcd; background-size: 0% 100%; animation: sd-mark 1.2s 1.2s ease forwards; }
+.sd-hl-2 { animation-delay: 1.6s; }
+@keyframes sd-mark { to { background-size: 100% 100%; } }
+
+/* ---------- Chat bubbles ---------- */
+.sd-bubble {
+  max-width: 78%; padding: 0.75rem 1rem; border-radius: 16px; font-size: 0.85rem;
+  opacity: 0; transform: translateY(14px) scale(0.96);
+  animation: sd-pop 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.3) forwards;
+  box-shadow: 0 14px 28px -14px rgba(28, 26, 22, 0.45);
+}
+.sd-bubble-q { background: #1c1a16; color: #f3eee4; margin-left: auto; border-bottom-right-radius: 4px; }
+.sd-bubble-a { background: #fff; color: #1c1a16; border: 1px solid rgba(28, 26, 22, 0.1); border-bottom-left-radius: 4px; }
+@keyframes sd-pop { to { opacity: 1; transform: none; } }
+
+.sd-type {
+  display: inline-block; overflow: hidden; white-space: nowrap; width: 0; vertical-align: bottom;
+  border-right: 2px solid #e4572e;
+  animation: sd-typing 1.8s 3.1s steps(32) forwards, sd-caret 0.7s 3.1s steps(1) 6;
+}
+@keyframes sd-typing { to { width: 100%; } }
+@keyframes sd-caret { 50% { border-color: transparent; } }
+
+/* ---------- Stamp ---------- */
+.sd-stamp {
+  position: absolute; top: -6px; right: -6px; z-index: 5; width: 96px; height: 96px; border-radius: 50%;
+  background: #e4572e; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; transform: rotate(14deg);
+  animation: sd-stamp 1s 1s cubic-bezier(0.2, 1.6, 0.4, 1) both, sd-wobble 5s 2s ease-in-out infinite;
+}
+.sd-stamp span:first-child { font-family: "Fraunces", serif; font-size: 24px; letter-spacing: 0; }
+@keyframes sd-stamp {
+  from { transform: scale(2.4) rotate(-20deg); opacity: 0; }
+  to { transform: scale(1) rotate(14deg); opacity: 1; }
+}
+@keyframes sd-wobble { 0%, 100% { transform: rotate(14deg); } 50% { transform: rotate(8deg); } }
+
+/* ---------- Marquee ---------- */
+.sd-marquee {
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+}
+.sd-marquee-track { display: flex; gap: 2rem; width: max-content; animation: sd-scroll 45s linear infinite; }
+.sd-marquee:hover .sd-marquee-track { animation-play-state: paused; }
+@keyframes sd-scroll { to { transform: translateX(-50%); } }
+
+/* ---------- Scroll reveal ---------- */
+.sd-reveal {
+  opacity: 0; transform: translateY(40px);
+  transition: opacity 0.9s cubic-bezier(0.2, 0.8, 0.2, 1), transform 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.sd-in { opacity: 1; transform: none; }
+
+/* ---------- CTA rings ---------- */
+.sd-ring { position: absolute; border-radius: 50%; border: 1px solid rgba(243, 238, 228, 0.12); left: 50%; top: 50%; transform: translate(-50%, -50%); animation: sd-pulse 7s ease-in-out infinite; }
+.sd-ring-1 { width: 520px; height: 520px; }
+.sd-ring-2 { width: 860px; height: 860px; animation-delay: -3.5s; }
+@keyframes sd-pulse {
+  0%, 100% { transform: translate(-50%, -50%) scale(0.92); opacity: 0.8; }
+  50% { transform: translate(-50%, -50%) scale(1.05); opacity: 0.3; }
+}
+
+/* ---------- Reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .sd-line-in, .sd-fade-up, .sd-bubble { opacity: 1 !important; transform: none !important; }
+  .sd-type { width: 100% !important; }
 }

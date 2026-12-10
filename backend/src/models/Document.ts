@@ -6,61 +6,73 @@ export interface IDocument extends MongooseDocument {
   fileType: string;
   filePath: string;
   userId: mongoose.Types.ObjectId;
-   extractedText?: string;
+  extractedText?: string;
+  chunks?: {
+    text: string;
+    embedding: number[];
+  }[];
   status: string;
   summary?: string;
 }
 
-const documentSchema =
-  new Schema<IDocument>(
-    {
-      title: {
-        type: String,
-        required: true,
-      },
-
-      fileName: {
-        type: String,
-        required: true,
-      },
-
-      fileType: {
-        type: String,
-        required: true,
-      },
-
-      filePath: {
-        type: String,
-        required: true,
-      },
-
-      userId: {
-        type: Schema.Types.ObjectId,
-        ref: "User",
-        required: true,
-      },
-
-      extractedText: {
-        type: String,
-      },
-
-      summary: {
-        type: String,
-        default: "",
-      },
-
-      status: {
-        type: String,
-        default: "uploaded",
-      },
+const documentSchema = new Schema<IDocument>(
+  {
+    title: {
+      type: String,
+      required: true,
     },
-    {
-      timestamps: true,
-    }
-  );
 
+    fileName: {
+      type: String,
+      required: true,
+    },
 
-export default mongoose.model<IDocument>(
-  "Document",
-  documentSchema
+    fileType: {
+      type: String,
+      required: true,
+    },
+
+    filePath: {
+      type: String,
+      required: true,
+    },
+
+    userId: {
+      type: Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+    },
+
+    extractedText: {
+      type: String,
+    },
+
+    chunks: [
+      {
+        text: {
+          type: String,
+          required: true,
+        },
+
+        embedding: {
+          type: [Number],
+          default: [],
+        },
+      },
+    ],
+    summary: {
+      type: String,
+      default: "",
+    },
+
+    status: {
+      type: String,
+      default: "uploaded",
+    },
+  },
+  {
+    timestamps: true,
+  },
 );
+
+export default mongoose.model<IDocument>("Document", documentSchema);

@@ -2,9 +2,11 @@ import { Request, Response } from "express";
 import Document from "../models/Document";
 import { extractPdfText } from "../services/pdf.service";
 import fs from "fs";
-import { generateSummary as generateGeminiSummary } from "../ai/gemini.service";
+import { generateEmbedding, generateSummary as generateGeminiSummary } from "../ai/gemini.service";
 import { askDocumentQuestion } from "../ai/gemini.service";
 import Conversation from "../models/Conversation";
+import { chunkText } from "../utils/chunkText";
+import { retrieveChunks } from "../utils/retrieveChunks";
 
 //Upload document
 export const uploadDocument = async (req: Request, res: Response) => {
@@ -18,6 +20,13 @@ export const uploadDocument = async (req: Request, res: Response) => {
 
     const userId = (req as any).user.id;
     const extractedText = await extractPdfText(req.file.path);
+    const rawChunks = chunkText(extractedText);
+    const chunks = await Promise.all(
+      rawChunks.map(async (chunk) => ({
+        text: chunk,
+        embedding: await generateEmbedding(chunk),
+      })),
+    );
 
     const document = await Document.create({
       title: req.file.originalname,
@@ -26,6 +35,7 @@ export const uploadDocument = async (req: Request, res: Response) => {
       filePath: req.file.path,
       userId,
       extractedText,
+      chunks,
       status: "uploaded",
     });
 
@@ -192,11 +202,36 @@ export const askQuestion = async (req: Request, res: Response) => {
       });
     }
 
-    const answer = await askDocumentQuestion(
-      document.extractedText || "",
-      question,
-    );
+    // Load previous conversation history
+    const previousMessages = await Conversation.find({
+      documentId: document._id,
+    })
+      .sort({
+        createdAt: 1,
+      })
+      .limit(10);
 
+    // Build chat context
+    const chatHistory = previousMessages
+      .map(
+        (msg) =>
+          `User: ${msg.question}
+AI: ${msg.answer}`,
+      )
+      .join("\n\n");
+
+    // RAG Retrieval
+    const relevantChunks = retrieveChunks(document.chunks || [], question);
+
+    const context =
+      relevantChunks.length > 0
+        ? relevantChunks.join("\n\n")
+        : document.extractedText || "";
+
+    // Ask Gemini using retrieved context
+    const answer = await askDocumentQuestion(context, question, chatHistory);
+
+    // Save conversation
     await Conversation.create({
       userId: (req as any).user.id,
       documentId: document._id,

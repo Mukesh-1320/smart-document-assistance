@@ -64,18 +64,43 @@ ${text}
 export const askDocumentQuestion = async (
   documentText: string,
   question: string,
+  chatHistory: string,
 ) => {
   return generateText(`
-You are a document assistant.
+You are an AI document assistant.
 
-Document:
+DOCUMENT:
 ${documentText}
 
-Question:
+PREVIOUS CONVERSATION:
+${chatHistory}
+
+CURRENT QUESTION:
 ${question}
 
-Answer only using information from the document.
-If the answer is not present, say:
-"Information not found in the document."
+Rules:
+- Answer conversationally.
+- Summarize information.
+- Do not dump raw resume text.
+- Highlight key insights.
+- Use bullet points where appropriate.
+- Keep answers under 150 words unless more detail is requested.
 `);
 };
+
+//Embedding
+export const generateEmbedding =
+  async (text: string) => {
+    const ai = getClient();
+
+    const response =
+      await ai.models.embedContent({
+        model: "gemini-embedding-2",
+        contents: text,
+      });
+
+    return (
+      response.embeddings?.[0]?.values ||
+      []
+    );
+  };
