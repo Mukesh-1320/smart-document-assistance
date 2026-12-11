@@ -109,6 +109,37 @@ function escapeRegExp(str: string) {
   return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+function getFileTypeLabel(
+  fileType?: string
+) {
+  if (!fileType)
+    return "DOCUMENT";
+
+  if (
+    fileType.includes("pdf")
+  ) {
+    return "PDF";
+  }
+
+  if (
+    fileType.includes(
+      "wordprocessingml"
+    )
+  ) {
+    return "DOCX";
+  }
+
+  if (
+    fileType.includes(
+      "spreadsheet"
+    )
+  ) {
+    return "XLSX";
+  }
+
+  return "FILE";
+}
+
 function DocumentDetailsSkeleton() {
   return (
     <div className="w-full min-h-screen bg-[#F4F7FB] px-5 sm:px-7 lg:px-9 py-6 lg:py-8 animate-pulse space-y-6">
@@ -448,7 +479,8 @@ export default function DocumentDetailsPage() {
                 <div className="flex flex-wrap items-center gap-2 mb-2">
                   {doc.fileType && (
                     <span className="px-2.5 py-0.5 rounded-lg text-[11px] font-semibold uppercase tracking-wider bg-blue-50 text-blue-700 border border-blue-100">
-                      {doc.fileType}
+                      {getFileTypeLabel(
+                      doc.fileType)}
                     </span>
                   )}
 
@@ -517,7 +549,7 @@ export default function DocumentDetailsPage() {
                 ) : (
                   <>
                     <Download className="w-4 h-4 text-blue-200" />
-                    <span>Download PDF</span>
+                    <span>Download Document</span>
                   </>
                 )}
               </motion.button>

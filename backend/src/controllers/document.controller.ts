@@ -2,11 +2,15 @@ import { Request, Response } from "express";
 import Document from "../models/Document";
 import { extractPdfText } from "../services/pdf.service";
 import fs from "fs";
-import { generateEmbedding, generateSummary as generateGeminiSummary } from "../ai/gemini.service";
+import {
+  generateEmbedding,
+  generateSummary as generateGeminiSummary,
+} from "../ai/gemini.service";
 import { askDocumentQuestion } from "../ai/gemini.service";
 import Conversation from "../models/Conversation";
 import { chunkText } from "../utils/chunkText";
-import { retrieveChunks } from "../utils/retrieveChunks";
+import { cosineSimilarity } from "../utils/cosineSimilarity";
+import { extractDocxText } from "../utils/extractDocxText";
 
 //Upload document
 export const uploadDocument = async (req: Request, res: Response) => {
@@ -19,7 +23,24 @@ export const uploadDocument = async (req: Request, res: Response) => {
     }
 
     const userId = (req as any).user.id;
-    const extractedText = await extractPdfText(req.file.path);
+    let extractedText = "";
+
+    if (req.file.mimetype === "application/pdf") {
+      extractedText = await extractPdfText(req.file.path);
+    }
+
+    if (
+      req.file.mimetype ===
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    ) {
+      extractedText = await extractDocxText(req.file.path);
+    }
+    if (!extractedText.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Unable to extract text from document",
+      });
+    }
     const rawChunks = chunkText(extractedText);
     const chunks = await Promise.all(
       rawChunks.map(async (chunk) => ({
@@ -220,9 +241,22 @@ AI: ${msg.answer}`,
       )
       .join("\n\n");
 
-    // RAG Retrieval
-    const relevantChunks = retrieveChunks(document.chunks || [], question);
+    // Generate embedding for the user's question
+    const questionEmbedding = await generateEmbedding(question);
 
+    // Score each chunk using cosine similarity
+    const scoredChunks = (document.chunks || []).map((chunk) => ({
+      text: chunk.text,
+      score: cosineSimilarity(questionEmbedding, chunk.embedding),
+    }));
+
+    // Get the top 3 most relevant chunks
+    const relevantChunks = scoredChunks
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 3)
+      .map((chunk) => chunk.text);
+
+    // Build context for Gemini
     const context =
       relevantChunks.length > 0
         ? relevantChunks.join("\n\n")

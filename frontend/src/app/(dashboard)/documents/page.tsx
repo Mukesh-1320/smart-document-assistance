@@ -99,6 +99,20 @@ function formatFileSize(bytes: number) {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
+function getFileTypeLabel(fileType?: string) {
+  if (!fileType) return "DOCUMENT";
+
+  if (fileType.includes("pdf")) {
+    return "PDF";
+  }
+
+  if (fileType.includes("wordprocessingml")) {
+    return "DOCX";
+  }
+
+  return "FILE";
+}
+
 function DocumentsSkeleton() {
   return (
     <div className="w-full min-h-screen bg-[#F4F7FB] px-5 sm:px-7 lg:px-9 py-6 lg:py-8 animate-pulse space-y-6">
@@ -158,13 +172,19 @@ export default function DocumentsPage() {
 
   const selectFile = (selected: File | null) => {
     if (!selected) return;
-    const isPdf =
+
+    const isValidDocument =
       selected.type === "application/pdf" ||
-      selected.name.toLowerCase().endsWith(".pdf");
-    if (!isPdf) {
-      showToast("error", "Please select a valid PDF file");
+      selected.type ===
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
+      selected.name.toLowerCase().endsWith(".pdf") ||
+      selected.name.toLowerCase().endsWith(".docx");
+
+    if (!isValidDocument) {
+      showToast("error", "Please select a PDF or DOCX file");
       return;
     }
+
     setFile(selected);
   };
 
@@ -192,7 +212,7 @@ export default function DocumentsPage() {
 
   const handleUpload = async () => {
     if (!file) {
-      showToast("error", "Please select a PDF file first");
+      showToast("error", "Please select a document file first");
       return;
     }
 
@@ -217,7 +237,7 @@ export default function DocumentsPage() {
       setDeletingId(deleteTarget._id);
       await deleteDocument(deleteTarget._id);
       setDocuments((prev) =>
-        prev.filter((doc) => doc._id !== deleteTarget._id)
+        prev.filter((doc) => doc._id !== deleteTarget._id),
       );
       showToast("success", "Document deleted successfully");
       setDeleteTarget(null);
@@ -251,7 +271,7 @@ export default function DocumentsPage() {
   };
 
   const filteredDocuments = documents.filter((doc) =>
-    (doc.title || "").toLowerCase().includes(searchTerm.toLowerCase())
+    (doc.title || "").toLowerCase().includes(searchTerm.toLowerCase()),
   );
 
   if (loading) {
@@ -381,8 +401,8 @@ export default function DocumentsPage() {
                 </span>
               </h1>
               <p className="text-slate-500 mt-1.5 text-sm sm:text-[15px]">
-                Upload PDFs, search your library instantly, and manage files in
-                one workspace.
+                Upload Documents, search your library instantly, and manage
+                files in one workspace.
               </p>
             </div>
 
@@ -420,7 +440,7 @@ export default function DocumentsPage() {
             <input
               ref={fileInputRef}
               type="file"
-              accept=".pdf"
+              accept=".pdf,.docx"
               onChange={(e) => selectFile(e.target.files?.[0] || null)}
               className="hidden"
             />
@@ -444,8 +464,8 @@ export default function DocumentsPage() {
                     <div>
                       <h2 className="text-base font-semibold text-slate-900">
                         {isDragging
-                          ? "Drop your PDF right here"
-                          : "Upload a new PDF document"}
+                          ? "Drop your document right here"
+                          : "Upload a new document"}
                       </h2>
                       <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
                         Drag & drop your file here, or{" "}
@@ -457,7 +477,7 @@ export default function DocumentsPage() {
                   </div>
 
                   <span className="px-3 py-1 rounded-full bg-slate-100 text-slate-500 text-xs font-medium shrink-0">
-                    PDF format supported
+                    All type of document format supported
                   </span>
                 </motion.div>
               ) : (
@@ -514,7 +534,7 @@ export default function DocumentsPage() {
                       ) : (
                         <>
                           <UploadCloud className="w-4 h-4" />
-                          <span>Upload PDF</span>
+                          <span>Upload Document</span>
                         </>
                       )}
                     </motion.button>
@@ -612,7 +632,7 @@ export default function DocumentsPage() {
             <p className="text-sm text-slate-500 mt-1 max-w-sm">
               {searchTerm
                 ? `We couldn't find any files matching "${searchTerm}". Try another keyword.`
-                : "Upload your first PDF above to start organizing and analyzing your documents."}
+                : "Upload your first document above to start organizing and analyzing your documents."}
             </p>
             {searchTerm && (
               <button
@@ -678,7 +698,7 @@ export default function DocumentsPage() {
                         <div className="flex flex-wrap items-center gap-2 mt-2">
                           {doc.fileType && (
                             <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold uppercase tracking-wider bg-slate-100 text-slate-600 border border-slate-200/60">
-                              {doc.fileType}
+                              {getFileTypeLabel(doc.fileType)}
                             </span>
                           )}
 
@@ -704,7 +724,7 @@ export default function DocumentsPage() {
                                 month: "short",
                                 day: "numeric",
                                 year: "numeric",
-                              }
+                              },
                             )}
                           </span>
                         </div>
