@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { motion, AnimatePresence, type Variants } from "framer-motion";
 import {
@@ -10,20 +10,13 @@ import {
   Download,
   Copy,
   Check,
-  Search,
   X,
   Calendar,
-  BookOpen,
-  AlignLeft,
-  Clock,
-  Type,
   Sparkles,
   FileWarning,
   Loader2,
   CheckCircle2,
   AlertCircle,
-  Minus,
-  Plus,
 } from "lucide-react";
 import {
   getDocumentById,
@@ -82,62 +75,32 @@ function getStatusStyles(status?: string) {
     normalized.includes("processed") ||
     normalized.includes("active")
   ) {
-    return {
-      pill: "bg-emerald-50 text-emerald-700 border-emerald-200/70",
-      dot: "bg-emerald-500",
-    };
+    return { pill: "bg-emerald-50 text-emerald-700 border-emerald-200/70", dot: "bg-emerald-500" };
   }
   if (normalized.includes("pending") || normalized.includes("process")) {
-    return {
-      pill: "bg-amber-50 text-amber-700 border-amber-200/70",
-      dot: "bg-amber-500",
-    };
+    return { pill: "bg-amber-50 text-amber-700 border-amber-200/70", dot: "bg-amber-500" };
   }
   if (normalized.includes("fail") || normalized.includes("error")) {
-    return {
-      pill: "bg-rose-50 text-rose-700 border-rose-200/70",
-      dot: "bg-rose-500",
-    };
+    return { pill: "bg-rose-50 text-rose-700 border-rose-200/70", dot: "bg-rose-500" };
   }
-  return {
-    pill: "bg-blue-50 text-blue-700 border-blue-200/70",
-    dot: "bg-blue-500",
-  };
+  return { pill: "bg-blue-50 text-blue-700 border-blue-200/70", dot: "bg-blue-500" };
 }
 
-function escapeRegExp(str: string) {
-  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-function getFileTypeLabel(
-  fileType?: string
-) {
-  if (!fileType)
-    return "DOCUMENT";
-
-  if (
-    fileType.includes("pdf")
-  ) {
-    return "PDF";
-  }
-
-  if (
-    fileType.includes(
-      "wordprocessingml"
-    )
-  ) {
-    return "DOCX";
-  }
-
-  if (
-    fileType.includes(
-      "spreadsheet"
-    )
-  ) {
-    return "XLSX";
-  }
-
+function getFileTypeLabel(fileType?: string) {
+  if (!fileType) return "DOCUMENT";
+  if (fileType.includes("pdf")) return "PDF";
+  if (fileType.includes("wordprocessingml")) return "DOCX";
+  if (fileType.includes("spreadsheet")) return "XLSX";
+  if (fileType.includes("presentation")) return "PPTX";
+  if (fileType.includes("image")) return "IMAGE";
   return "FILE";
+}
+
+// Turns **text** into bold text
+function formatMessage(text: string) {
+  return text
+    .split(/\*\*(.+?)\*\*/g)
+    .map((part, i) => (i % 2 ? <strong key={i}>{part}</strong> : part));
 }
 
 function DocumentDetailsSkeleton() {
@@ -145,14 +108,6 @@ function DocumentDetailsSkeleton() {
     <div className="w-full min-h-screen bg-[#F4F7FB] px-5 sm:px-7 lg:px-9 py-6 lg:py-8 animate-pulse space-y-6">
       <div className="h-5 w-36 bg-slate-200/80 rounded-lg" />
       <div className="h-44 rounded-3xl bg-white/80 border border-slate-200/70" />
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-        {[1, 2, 3].map((i) => (
-          <div
-            key={i}
-            className="h-24 rounded-2xl bg-white/80 border border-slate-200/70"
-          />
-        ))}
-      </div>
       <div className="h-96 rounded-3xl bg-white/80 border border-slate-200/70" />
     </div>
   );
@@ -165,9 +120,6 @@ export default function DocumentDetailsPage() {
   const [loading, setLoading] = useState(true);
   const [downloading, setDownloading] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [fontSize, setFontSize] = useState(15);
-  const [fontStyle, setFontStyle] = useState<"sans" | "serif" | "mono">("sans");
   const [toast, setToast] = useState<ToastState | null>(null);
   const [summary, setSummary] = useState("");
   const [generatingSummary, setGeneratingSummary] = useState(false);
@@ -184,109 +136,42 @@ export default function DocumentDetailsPage() {
     }, 3200);
   };
 
-   useEffect(() => {
-  const fetchDocument = async () => {
-    try {
-      const data =
-        await getDocumentById(
-          params.id as string
-        );
+  useEffect(() => {
+    const fetchDocument = async () => {
+      try {
+        const data = await getDocumentById(params.id as string);
+        setDoc(data.document || null);
+        setSummary(data.document?.summary || "");
 
-      setDoc(
-        data.document || null
-      );
+        // Load chat history
+        const chatData = await getChatHistory(params.id as string);
+        const history = chatData.messages.flatMap((msg: any) => [
+          { role: "user", content: msg.question },
+          { role: "assistant", content: msg.answer },
+        ]);
+        setMessages(history);
+      } catch (error) {
+        console.error(error);
+      } finally {
+        setLoading(false);
+      }
+    };
 
-      setSummary(
-        data.document?.summary || ""
-      );
-
-      // Load chat history
-      const chatData =
-        await getChatHistory(
-          params.id as string
-        );
-
-      const history =
-        chatData.messages.flatMap(
-          (msg: any) => [
-            {
-              role: "user",
-              content:
-                msg.question,
-            },
-            {
-              role: "assistant",
-              content:
-                msg.answer,
-            },
-          ]
-        );
-
-      setMessages(history);
-    } catch (error) {
-      console.error(error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  if (params.id) {
-    fetchDocument();
-  }
-}, [params.id]);
+    if (params.id) fetchDocument();
+  }, [params.id]);
 
   useEffect(() => {
-  messagesEndRef.current?.scrollIntoView({
-    behavior: "smooth",
-  });
-}, [messages]);
-
-  const extractedText = doc?.extractedText || "";
-
-  const textMetrics = useMemo(() => {
-    const trimmed = extractedText.trim();
-    const words = trimmed ? trimmed.split(/\s+/).length : 0;
-    const characters = extractedText.length;
-    const readingMinutes = Math.max(1, Math.ceil(words / 200));
-    return { words, characters, readingMinutes };
-  }, [extractedText]);
-
-  const { highlightedNodes, matchCount } = useMemo(() => {
-    const query = searchQuery.trim();
-    if (!query || !extractedText) {
-      return { highlightedNodes: extractedText, matchCount: 0 };
-    }
-
-    const regex = new RegExp(`(${escapeRegExp(query)})`, "gi");
-    const parts = extractedText.split(regex);
-    let count = 0;
-
-    const nodes = parts.map((part, index) => {
-      if (part.toLowerCase() === query.toLowerCase()) {
-        count += 1;
-        return (
-          <mark
-            key={index}
-            className="bg-amber-200/90 text-slate-900 rounded px-0.5 py-0.5 font-medium"
-          >
-            {part}
-          </mark>
-        );
-      }
-      return part;
-    });
-
-    return { highlightedNodes: nodes, matchCount: count };
-  }, [extractedText, searchQuery]);
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
 
   const handleCopyText = async () => {
-    if (!extractedText) {
+    if (!doc?.extractedText) {
       showToast("error", "No extracted text available to copy");
       return;
     }
 
     try {
-      await navigator.clipboard.writeText(extractedText);
+      await navigator.clipboard.writeText(doc.extractedText);
       setCopied(true);
       showToast("success", "Extracted text copied to clipboard");
       setTimeout(() => setCopied(false), 2000);
@@ -297,6 +182,7 @@ export default function DocumentDetailsPage() {
 
   const handleDownload = async () => {
     if (!doc) return;
+
     try {
       setDownloading(true);
       const blob = await downloadDocument(doc._id);
@@ -322,15 +208,11 @@ export default function DocumentDetailsPage() {
 
     try {
       setGeneratingSummary(true);
-
       const data = await generateSummary(doc._id);
-
       setSummary(data.summary);
-
       showToast("success", "Summary generated successfully");
     } catch (error) {
       console.warn("Summary failed:", error);
-
       showToast("error", "Summary generation failed");
     } finally {
       setGeneratingSummary(false);
@@ -338,38 +220,26 @@ export default function DocumentDetailsPage() {
   };
 
   const handleAskQuestion = async () => {
-    if (!question.trim() || !doc) return;
+    if (!question.trim() || !doc || asking) return;
 
     try {
       setAsking(true);
-
       const data = await askQuestion(doc._id, question);
-
       setMessages((prev) => [
         ...prev,
-        {
-          role: "user",
-          content: question,
-        },
-        {
-          role: "assistant",
-          content: data.answer,
-        },
+        { role: "user", content: question },
+        { role: "assistant", content: data.answer },
       ]);
-
       setQuestion("");
     } catch (error) {
       console.error(error);
-
       showToast("error", "Failed to get answer");
     } finally {
       setAsking(false);
     }
   };
 
-  if (loading) {
-    return <DocumentDetailsSkeleton />;
-  }
+  if (loading) return <DocumentDetailsSkeleton />;
 
   if (!doc) {
     return (
@@ -383,9 +253,7 @@ export default function DocumentDetailsPage() {
           <div className="w-14 h-14 rounded-2xl bg-rose-50 border border-rose-100 flex items-center justify-center text-rose-500 mx-auto mb-4">
             <FileWarning className="w-7 h-7" />
           </div>
-          <h1 className="text-xl font-bold text-slate-900">
-            Document Not Found
-          </h1>
+          <h1 className="text-xl font-bold text-slate-900">Document Not Found</h1>
           <p className="text-sm text-slate-500 mt-2">
             This document may have been deleted or the link is no longer valid.
           </p>
@@ -402,12 +270,6 @@ export default function DocumentDetailsPage() {
   }
 
   const statusStyle = getStatusStyles(doc.status);
-  const fontClass =
-    fontStyle === "mono"
-      ? "font-mono"
-      : fontStyle === "serif"
-        ? "font-serif"
-        : "font-sans";
 
   return (
     <div className="w-full min-h-screen bg-linear-to-br from-[#F4F7FB] via-[#F8FAFF] to-[#EEF3FA] text-slate-900">
@@ -427,11 +289,10 @@ export default function DocumentDetailsPage() {
             ) : (
               <AlertCircle className="w-5 h-5 text-rose-500 shrink-0" />
             )}
-            <p className="text-sm font-medium text-slate-800">
-              {toast.message}
-            </p>
+            <p className="text-sm font-medium text-slate-800">{toast.message}</p>
             <button
               onClick={() => setToast(null)}
+              aria-label="Close"
               className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
             >
               <X className="w-3.5 h-3.5" />
@@ -479,18 +340,13 @@ export default function DocumentDetailsPage() {
                 <div className="flex flex-wrap items-center gap-2 mb-2">
                   {doc.fileType && (
                     <span className="px-2.5 py-0.5 rounded-lg text-[11px] font-semibold uppercase tracking-wider bg-blue-50 text-blue-700 border border-blue-100">
-                      {getFileTypeLabel(
-                      doc.fileType)}
+                      {getFileTypeLabel(doc.fileType)}
                     </span>
                   )}
 
                   {doc.status && (
-                    <span
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium border capitalize ${statusStyle.pill}`}
-                    >
-                      <span
-                        className={`w-1.5 h-1.5 rounded-full ${statusStyle.dot}`}
-                      />
+                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium border capitalize ${statusStyle.pill}`}>
+                      <span className={`w-1.5 h-1.5 rounded-full ${statusStyle.dot}`} />
                       {doc.status}
                     </span>
                   )}
@@ -560,49 +416,48 @@ export default function DocumentDetailsPage() {
         {/* AI Summary */}
         <motion.section
           variants={itemVariants}
-          className="rounded-3xl bg-white/95 backdrop-blur-md border border-slate-200/80 shadow-[0_6px_28px_rgb(15,23,42,0.04)] overflow-hidden"
+          className="rounded-3xl bg-white/95 backdrop-blur-md border border-slate-200/80 shadow-[0_6px_28px_rgb(15,23,42,0.04)] p-6"
         >
-          <div className="p-6">
-            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-              <div>
-                <h2 className="text-xl font-bold flex items-center gap-2">
-                  <Sparkles className="w-5 h-5 text-blue-600" />
-                  AI Summary
-                </h2>
-
-                <p className="text-sm text-slate-500 mt-1">
-                  Generate a concise overview of this document
-                </p>
-              </div>
-
-              <button
-                onClick={handleGenerateSummary}
-                disabled={generatingSummary}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-60"
-              >
-                {generatingSummary ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    Generating...
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="w-4 h-4" />
-                    Generate Summary
-                  </>
-                )}
-              </button>
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <div>
+              <h2 className="text-xl font-bold flex items-center gap-2">
+                <Sparkles className="w-5 h-5 text-blue-600" />
+                AI Summary
+              </h2>
+              <p className="text-sm text-slate-500 mt-1">
+                Generate a concise overview of this document
+              </p>
             </div>
 
-            {summary && (
-              <div className="mt-6 rounded-2xl bg-blue-50 border border-blue-100 p-5">
-                <p className="text-slate-700 leading-relaxed">{summary}</p>
-              </div>
-            )}
+            <button
+              onClick={handleGenerateSummary}
+              disabled={generatingSummary}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-60"
+            >
+              {generatingSummary ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  Generating...
+                </>
+              ) : (
+                <>
+                  <Sparkles className="w-4 h-4" />
+                  Generate Summary
+                </>
+              )}
+            </button>
           </div>
+
+          {summary && (
+            <div className="mt-6 rounded-2xl bg-blue-50 border border-blue-100 p-5">
+              <p className="text-slate-700 leading-relaxed whitespace-pre-wrap">
+                {formatMessage(summary)}
+              </p>
+            </div>
+          )}
         </motion.section>
 
-        {/* Askquestion */}
+        {/* Ask Question */}
         <motion.section
           variants={itemVariants}
           className="rounded-3xl bg-white p-6 border border-slate-200"
@@ -614,14 +469,14 @@ export default function DocumentDetailsPage() {
               type="text"
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && handleAskQuestion()}
               placeholder="Ask a question..."
-              className="flex-1 border rounded-xl px-4 py-3"
+              className="flex-1 min-w-0 border rounded-xl px-4 py-3"
             />
-
             <button
               onClick={handleAskQuestion}
               disabled={asking}
-              className="bg-blue-600 text-white px-5 rounded-xl"
+              className="bg-blue-600 text-white px-5 rounded-xl disabled:opacity-60"
             >
               {asking ? "Thinking..." : "Ask"}
             </button>
@@ -631,9 +486,7 @@ export default function DocumentDetailsPage() {
             {messages.map((message, index) => (
               <div
                 key={index}
-                className={`flex ${
-                  message.role === "user" ? "justify-end" : "justify-start"
-                }`}
+                className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}
               >
                 <div
                   className={`max-w-[80%] rounded-2xl px-4 py-3 ${
@@ -642,31 +495,23 @@ export default function DocumentDetailsPage() {
                       : "bg-slate-100 text-slate-800"
                   }`}
                 >
-                  <p className="text-sm">{message.content}</p>
+                  <p className="text-sm whitespace-pre-wrap">
+                    {formatMessage(message.content)}
+                  </p>
                 </div>
               </div>
             ))}
           </div>
-          {/* Empty state  */}
+
           {messages.length === 0 && (
             <div className="text-center py-10 text-slate-500">
               Ask your first question about this document 🤖
             </div>
           )}
-           
-           {/* Chat history  */}
-          <div className="mt-6 space-y-4">
-            {messages.map((message, index) => (
-              <div key={index}>{message.content}</div>
-            ))}
-          </div>
 
-          {/* Auto Scroll Target */}
-         <div ref={messagesEndRef} />
+          {/* Auto scroll target */}
+          <div ref={messagesEndRef} />
         </motion.section>
-
-       
-       
       </motion.div>
     </div>
   );

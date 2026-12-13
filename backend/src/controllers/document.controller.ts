@@ -11,6 +11,9 @@ import Conversation from "../models/Conversation";
 import { chunkText } from "../utils/chunkText";
 import { cosineSimilarity } from "../utils/cosineSimilarity";
 import { extractDocxText } from "../utils/extractDocxText";
+import { extractImageText } from "../utils/extractImageText";
+import { extractExcelText } from "../utils/extractExcelText";
+import { extractPptxText } from "../utils/extractPptxText";
 
 //Upload document
 export const uploadDocument = async (req: Request, res: Response) => {
@@ -34,6 +37,28 @@ export const uploadDocument = async (req: Request, res: Response) => {
       "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
     ) {
       extractedText = await extractDocxText(req.file.path);
+    }
+
+    if (
+      req.file.mimetype === "image/png" ||
+      req.file.mimetype === "image/jpeg" ||
+      req.file.mimetype === "image/jpg"
+    ) {
+      extractedText = await extractImageText(req.file.path);
+    }
+
+    if (
+      req.file.mimetype ===
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    ) {
+      extractedText = await extractExcelText(req.file.path);
+    }
+
+    if (
+      req.file.mimetype ===
+      "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+    ) {
+      extractedText = await extractPptxText(req.file.path);
     }
     if (!extractedText.trim()) {
       return res.status(400).json({

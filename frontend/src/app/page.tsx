@@ -1,278 +1,257 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUpRight, FileText, Brain, MessageSquare } from "lucide-react";
+import { Instrument_Sans } from "next/font/google";
+import { useEffect, useState, type PointerEvent } from "react";
+import { motion, MotionConfig } from "framer-motion";
+import { FileText } from "lucide-react";
 
-/* ---------- Scroll reveal wrapper ---------- */
-function Reveal({
-  children,
-  delay = 0,
-  className = "",
-}: {
-  children: ReactNode;
-  delay?: number;
-  className?: string;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [shown, setShown] = useState(false);
+const font = Instrument_Sans({ subsets: ["latin"] });
 
+const focus =
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600";
+const move = "transition-all duration-500 ease-out motion-reduce:transition-none";
+
+// Sample document and scripted answers. No model is called.
+const PAGE = [
+  "Revenue grew steadily across all three regions.",
+  "Rising supply costs are the largest risk to next year’s margin.",
+  "The company plans to open a second warehouse in spring.",
+  "Customer retention improved after the support changes.",
+];
+
+const DEMOS = [
+  { q: "What was the biggest risk?", a: "Rising supply costs. The report calls them the largest risk to next year’s margin.", line: 1 },
+  { q: "What happens in spring?", a: "The company plans to open a second warehouse.", line: 2 },
+  { q: "Did retention change?", a: "Yes. Retention improved after the company changed how it handles support.", line: 3 },
+];
+
+const FEATURES = [
+  { title: "Upload a PDF", text: "Add a document and it’s ready whenever you are." },
+  { title: "Get a summary", text: "Turn forty pages into a few sentences you can use." },
+  { title: "Ask questions", text: "Chat with the document and get answers that point to the page." },
+];
+
+// Placeholders: list only integrations you really support.
+const INTEGRATIONS = ["Google Drive", "Dropbox", "OneDrive", "Slack", "Notion"];
+
+function TryNow() {
+  return (
+    <Link
+      href="/register"
+      className={`inline-block rounded-full bg-violet-600 px-9 py-4 font-semibold text-white transition-colors hover:bg-violet-700 ${focus}`}
+    >
+      Try Now
+    </Link>
+  );
+}
+
+function ChatDemo() {
+  const [active, setActive] = useState(0);
+  const [count, setCount] = useState(0);
+  const demo = DEMOS[active];
+  const words = demo.a.split(" ");
+  const done = count >= words.length;
+
+  // Adds one word at a time, or shows everything if motion is reduced.
   useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const io = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setShown(true);
-          io.disconnect();
-        }
-      },
-      { threshold: 0.15 }
+    if (done) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const timer = setTimeout(
+      () => setCount(reduce ? words.length : count + 1),
+      reduce ? 0 : 90
     );
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
+    return () => clearTimeout(timer);
+  }, [count, done, words.length]);
 
   return (
-    <div
-      ref={ref}
-      style={{ transitionDelay: `${delay}ms` }}
-      className={`sd-reveal ${shown ? "sd-in" : ""} ${className}`}
-    >
-      {children}
+    <div className="grid overflow-hidden rounded-3xl border border-neutral-200 bg-white text-left shadow-2xl shadow-neutral-900/5 md:grid-cols-2">
+      <div className="border-b border-neutral-200 bg-neutral-50 p-6 md:border-b-0 md:border-r md:p-8">
+        <p className="flex items-center gap-2 text-sm text-neutral-500">
+          <FileText className="h-4 w-4" />
+          annual-report.pdf, page 12 (sample)
+        </p>
+        <div className="mt-6 space-y-3 leading-7 text-neutral-600">
+          {PAGE.map((text, i) => (
+            <p
+              key={text}
+              className={`rounded-lg px-3 py-1 transition-colors duration-500 ${
+                done && i === demo.line ? "bg-violet-100 text-violet-950" : ""
+              }`}
+            >
+              {text}
+            </p>
+          ))}
+        </div>
+      </div>
+
+      <div className="flex flex-col p-6 md:p-8">
+        <p className="ml-auto w-fit rounded-2xl rounded-br-sm bg-neutral-900 px-4 py-3 text-white">
+          {demo.q}
+        </p>
+        <p className="mt-5 min-h-28 flex-1 leading-7" aria-live="polite" aria-busy={!done}>
+          {words.slice(0, count).join(" ")}
+          {!done && <span className="ml-1 inline-block h-4 w-2 bg-violet-600 align-middle" />}
+        </p>
+        <div className="flex flex-wrap gap-2 border-t border-neutral-100 pt-4">
+          {DEMOS.map((item, i) => (
+            <button
+              key={item.q}
+              type="button"
+              aria-pressed={i === active}
+              onClick={() => {
+                setActive(i);
+                setCount(0);
+              }}
+              className={`rounded-full border border-neutral-200 px-3 py-1.5 text-sm hover:border-violet-600 aria-pressed:border-violet-600 aria-pressed:bg-violet-50 ${focus}`}
+            >
+              {item.q}
+            </button>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
 
-const features = [
-  {
-    no: "01",
-    icon: FileText,
-    title: "Upload",
-    line: "Drop in a PDF. It's filed away safely, ready whenever you are.",
-  },
-  {
-    no: "02",
-    icon: Brain,
-    title: "Summarise",
-    line: "Forty pages become a handful of sentences you can actually use.",
-  },
-  {
-    no: "03",
-    icon: MessageSquare,
-    title: "Converse",
-    line: "Ask your document questions. Get answers that point back to the page.",
-  },
-];
+function Visual({ index }: { index: number }) {
+  // Upload: the file drops into the tray
+  if (index === 0) {
+    return (
+      <div className="relative mx-auto h-full w-32">
+        <FileText className={`absolute left-1/2 top-1 h-11 w-11 -translate-x-1/2 -rotate-12 text-violet-600 group-hover:top-12 group-hover:rotate-0 group-focus:top-12 group-focus:rotate-0 ${move}`} />
+        <div className={`absolute bottom-2 h-9 w-full rounded-b-2xl border-2 border-t-0 border-dashed border-neutral-300 group-hover:border-solid group-hover:border-violet-600 group-focus:border-violet-600 ${move}`} />
+      </div>
+    );
+  }
 
-const marqueeWords = [
-  "Contracts",
-  "Research papers",
-  "Invoices",
-  "Lecture notes",
-  "Reports",
-  "Manuals",
-  "Resumes",
-  "Case studies",
-];
+  // Summary: many lines condense into three
+  if (index === 1) {
+    return (
+      <div className="flex h-full flex-col justify-center px-6">
+        {["w-full", "w-5/6", "w-11/12", "w-3/4", "w-2/3"].map((width, i) => (
+          <span
+            key={width}
+            className={`mt-2 h-2 rounded-full bg-neutral-300 ${width} ${move} ${
+              i % 2
+                ? "group-hover:mt-0 group-hover:h-0 group-hover:opacity-0 group-focus:mt-0 group-focus:h-0 group-focus:opacity-0"
+                : "group-hover:bg-violet-600 group-focus:bg-violet-600"
+            }`}
+          />
+        ))}
+      </div>
+    );
+  }
 
-export default function HomePage() {
-  const router = useRouter();
-  const heroRef = useRef<HTMLElement>(null);
+  // Chat: the answer pops up after the question
+  return (
+    <div className="flex h-full flex-col justify-center gap-2 px-4 text-sm">
+      <span className={`ml-auto rounded-2xl rounded-br-sm bg-neutral-900 px-3 py-1.5 text-white group-hover:-translate-y-1 group-focus:-translate-y-1 ${move}`}>
+        What’s the risk?
+      </span>
+      <span className={`w-fit translate-y-3 scale-90 rounded-2xl rounded-bl-sm bg-violet-600 px-3 py-1.5 text-white opacity-0 delay-150 group-hover:translate-y-0 group-hover:scale-100 group-hover:opacity-100 group-focus:translate-y-0 group-focus:scale-100 group-focus:opacity-100 ${move}`}>
+        Supply costs.
+      </span>
+    </div>
+  );
+}
 
-  useEffect(() => {
-    const token = localStorage.getItem("token");
-    if (token) {
-      router.push("/dashboard");
-    }
-  }, [router]);
-
-  /* soft cursor glow in hero */
-  const onMove = (e: React.MouseEvent) => {
-    const el = heroRef.current;
-    if (!el) return;
-    const r = el.getBoundingClientRect();
-    el.style.setProperty("--mx", `${e.clientX - r.left}px`);
-    el.style.setProperty("--my", `${e.clientY - r.top}px`);
+function FeatureCards() {
+  // Keeps the glow under the cursor
+  const glow = (e: PointerEvent<HTMLDivElement>) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    e.currentTarget.style.setProperty("--x", `${e.clientX - box.left}px`);
+    e.currentTarget.style.setProperty("--y", `${e.clientY - box.top}px`);
   };
 
   return (
-    <main className="sd-root relative min-h-screen overflow-x-hidden bg-[#F3EEE4] text-[#1C1A16]">
-      {/* paper grain */}
-      <div className="sd-grain pointer-events-none fixed inset-0 z-50" />
-
-      {/* ================= HERO ================= */}
-      <section
-        ref={heroRef}
-        onMouseMove={onMove}
-        className="relative px-6 pb-28 pt-16 md:px-12 md:pt-24"
-      >
-        <div className="sd-glow pointer-events-none absolute inset-0" />
-        <div className="sd-blob sd-blob-a" />
-        <div className="sd-blob sd-blob-b" />
-
-        <div className="relative mx-auto grid max-w-6xl items-center gap-16 lg:grid-cols-[1.1fr_0.9fr]">
-          {/* left */}
-          <div>
-            <p className="sd-fade-up mb-8 flex items-center gap-3 text-xs uppercase tracking-[0.3em] text-[#6E675A]">
-              <span className="inline-block h-px w-10 bg-[#E4572E]" />
-              SmartDocs AI
-            </p>
-
-            <h1 className="sd-serif text-[2.9rem] leading-[1.02] md:text-[5.2rem]">
-              <span className="sd-line">
-                <span className="sd-line-in" style={{ animationDelay: "0.1s" }}>
-                  Stop reading.
-                </span>
-              </span>
-              <span className="sd-line">
-                <span className="sd-line-in" style={{ animationDelay: "0.25s" }}>
-                  Start{" "}
-                  <em className="sd-underline relative not-italic text-[#E4572E]">
-                    <span className="italic">asking</span>
-                  </em>
-                  .
-                </span>
-              </span>
-            </h1>
-
-            <p
-              className="sd-fade-up mt-8 max-w-md text-lg leading-relaxed text-[#5C564A]"
-              style={{ animationDelay: "0.6s" }}
-            >
-              Upload a PDF, get a clean AI summary, then talk to the document
-              like it&apos;s a colleague who has read every page.
-            </p>
-
-            <div
-              className="sd-fade-up mt-10 flex flex-wrap items-center gap-5"
-              style={{ animationDelay: "0.8s" }}
-            >
-              <Link href="/register" className="sd-btn group">
-                <span>Get started</span>
-                <ArrowUpRight className="h-5 w-5 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-              </Link>
-              <Link href="/login" className="sd-link">
-                I already have an account
-              </Link>
-            </div>
-          </div>
-
-          {/* right: animated document + chat */}
-          <div
-            className="sd-fade-up relative mx-auto h-105 w-full max-w-md"
-            style={{ animationDelay: "0.5s" }}
+    <MotionConfig reducedMotion="user">
+      <section className="mx-auto grid max-w-6xl gap-5 px-6 md:grid-cols-3">
+        {FEATURES.map(({ title, text }, i) => (
+          <motion.div
+            key={title}
+            initial={{ opacity: 0, y: 40 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.3 }}
+            transition={{ duration: 0.6, delay: i * 0.12 }}
           >
-            <div className="sd-page sd-page-3" />
-            <div className="sd-page sd-page-2" />
-
-            <div className="sd-page sd-page-1 sd-float">
-              <div className="mb-5 flex items-center justify-between text-[10px] uppercase tracking-[0.25em] text-[#8C8574]">
-                <span>annual-report.pdf</span>
-                <span>p. 12</span>
+            <div
+              tabIndex={0}
+              onPointerMove={glow}
+              className={`group relative h-full overflow-hidden rounded-3xl border border-neutral-200 bg-white p-7 hover:-translate-y-2 hover:border-violet-300 hover:shadow-2xl hover:shadow-violet-600/15 ${move} ${focus}`}
+            >
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+                style={{
+                  background:
+                    "radial-gradient(260px circle at var(--x) var(--y), rgb(124 58 237 / 0.14), transparent 70%)",
+                }}
+              />
+              <div aria-hidden="true" className="relative h-32 rounded-2xl bg-neutral-100/70">
+                <Visual index={i} />
               </div>
-
-              <div className="space-y-2.5">
-                <div className="sd-skel" style={{ width: "92%" }} />
-                <div className="sd-skel" style={{ width: "78%" }} />
-                <div className="sd-skel sd-hl" style={{ width: "88%" }} />
-                <div className="sd-skel sd-hl sd-hl-2" style={{ width: "64%" }} />
-                <div className="sd-skel" style={{ width: "85%" }} />
-                <div className="sd-skel" style={{ width: "50%" }} />
-              </div>
-
-              <div className="absolute -bottom-6 -left-8 -right-6 space-y-3">
-                <div className="sd-bubble sd-bubble-q" style={{ animationDelay: "1.6s" }}>
-                  What was the biggest risk?
-                </div>
-                <div className="sd-bubble sd-bubble-a" style={{ animationDelay: "2.8s" }}>
-                  <span className="sd-type">Supply costs, noted on page 12.</span>
-                </div>
-              </div>
+              <h2 className="relative mt-6 text-xl font-semibold">{title}</h2>
+              <p className="relative mt-2 leading-7 text-neutral-600">{text}</p>
             </div>
+          </motion.div>
+        ))}
+      </section>
+    </MotionConfig>
+  );
+}
 
-            <div className="sd-stamp">
-              <span>AI</span>
-              <span>summary</span>
-              <span>ready</span>
-            </div>
-          </div>
+export default function HomePage() {
+  const router = useRouter();
+
+  useEffect(() => {
+    if (localStorage.getItem("token")) router.push("/dashboard");
+  }, [router]);
+
+  return (
+    <main className={`${font.className} min-h-screen bg-white text-neutral-900`}>
+      <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
+        <span className="text-lg font-bold">SmartDocs AI</span>
+        <Link href="/login" className={`font-medium text-neutral-600 hover:text-neutral-900 ${focus}`}>
+          Sign in
+        </Link>
+      </header>
+
+      <section className="mx-auto max-w-5xl px-6 pb-24 pt-16 text-center">
+        <h1 className="text-5xl font-semibold tracking-tight md:text-7xl">
+          Stop reading. Start asking.
+        </h1>
+        <p className="mx-auto mb-9 mt-6 max-w-xl text-lg leading-8 text-neutral-600">
+          Upload a PDF, get a clear summary, then chat with it to find what you need.
+        </p>
+        <TryNow />
+        <div className="mt-16">
+          <ChatDemo />
         </div>
       </section>
 
-      {/* ================= MARQUEE ================= */}
-      <section className="border-y border-[#1C1A16]/10 py-3.5">
-        <div className="sd-marquee">
-          <div className="sd-marquee-track">
-            {[...marqueeWords, ...marqueeWords].map((w, i) => (
-              <span
-                key={i}
-                className="flex items-center gap-8 whitespace-nowrap text-[11px] font-medium uppercase tracking-[0.28em] text-[#6E675A]"
-              >
-                {w}
-                <span className="h-1 w-1 rounded-full bg-[#E4572E]" />
+      <FeatureCards />
+
+      <section className="mx-auto max-w-5xl px-6 py-24 text-center">
+        <h2 className="text-2xl font-semibold">Bring documents from your tools</h2>
+        <ul className="mt-8 flex flex-wrap justify-center gap-x-10 gap-y-5">
+          {INTEGRATIONS.map((tool) => (
+            <li key={tool} className="flex items-center gap-2.5 font-medium text-neutral-600">
+              <span aria-hidden="true" className="grid h-9 w-9 place-items-center rounded-lg border border-neutral-200">
+                {tool[0]}
               </span>
-            ))}
-          </div>
-        </div>
+              {tool}
+            </li>
+          ))}
+        </ul>
       </section>
 
-      {/* ================= FEATURES ================= */}
-      <section className="px-6 py-28 md:px-12">
-        <div className="mx-auto max-w-6xl">
-          <Reveal>
-            <h2 className="sd-serif max-w-2xl text-4xl leading-tight md:text-6xl">
-              Three quiet steps between you and{" "}
-              <span className="italic text-[#E4572E]">understanding.</span>
-            </h2>
-          </Reveal>
-
-          <div className="mt-20 divide-y divide-[#1C1A16]/15 border-y border-[#1C1A16]/15">
-            {features.map(({ no, icon: Icon, title, line }, i) => (
-              <Reveal key={no} delay={i * 120}>
-                <div className="group grid cursor-default grid-cols-[auto_1fr] items-center gap-6 py-10 md:grid-cols-[100px_1fr_1.2fr_auto] md:gap-10">
-                  <span className="sd-serif text-3xl text-[#B9B09B] transition-colors duration-500 group-hover:text-[#E4572E]">
-                    {no}
-                  </span>
-                  <h3 className="sd-serif text-3xl transition-transform duration-500 group-hover:translate-x-3 md:text-5xl">
-                    {title}
-                  </h3>
-                  <p className="col-span-2 text-[#5C564A] md:col-span-1">{line}</p>
-                  <div className="hidden h-14 w-14 items-center justify-center rounded-full border border-[#1C1A16]/20 transition-all duration-500 group-hover:rotate-360 group-hover:border-[#E4572E] group-hover:bg-[#E4572E] group-hover:text-white md:flex">
-                    <Icon className="h-6 w-6" />
-                  </div>
-                </div>
-              </Reveal>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ================= CLOSING CTA ================= */}
-      <section className="px-6 pb-28 md:px-12">
-        <Reveal>
-          <div className="relative mx-auto max-w-6xl overflow-hidden rounded-4xl bg-[#1C1A16] px-8 py-20 text-center text-[#F3EEE4] md:px-20 md:py-28">
-            <div className="sd-ring sd-ring-1" />
-            <div className="sd-ring sd-ring-2" />
-
-            <h2 className="sd-serif relative text-4xl leading-tight md:text-7xl">
-              Your next document
-              <br />
-              <span className="italic text-[#F2A07F]">is waiting to talk.</span>
-            </h2>
-
-            <div className="relative mt-12 flex flex-wrap items-center justify-center gap-6">
-              <Link href="/register" className="sd-btn sd-btn-light group">
-                <span>Create free account</span>
-                <ArrowUpRight className="h-5 w-5 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-              </Link>
-              <Link href="/login" className="sd-link sd-link-light">
-                Sign in
-              </Link>
-            </div>
-          </div>
-        </Reveal>
+      <section className="border-t border-neutral-200 bg-neutral-50 px-6 py-24 text-center">
+        <h2 className="mb-8 text-3xl font-semibold tracking-tight md:text-5xl">
+          Ask your first question
+        </h2>
+        <TryNow />
       </section>
     </main>
   );

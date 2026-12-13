@@ -43,13 +43,11 @@ interface ToastState {
 }
 
 const EASE_SMOOTH: [number, number, number, number] = [0.22, 1, 0.36, 1];
+const ALLOWED_EXTENSIONS = ["pdf", "docx", "xlsx", "pptx", "png", "jpg", "jpeg"];
 
 const containerVariants: Variants = {
   hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: { staggerChildren: 0.06 },
-  },
+  visible: { opacity: 1, transition: { staggerChildren: 0.06 } },
 };
 
 const itemVariants: Variants = {
@@ -65,10 +63,9 @@ const itemVariants: Variants = {
 function getStatusStyles(status?: string) {
   const normalized = (status || "").toLowerCase();
   if (
-    normalized.includes("complete") ||
-    normalized.includes("ready") ||
-    normalized.includes("processed") ||
-    normalized.includes("active")
+    ["complete", "ready", "processed", "active"].some((s) =>
+      normalized.includes(s),
+    )
   ) {
     return {
       pill: "bg-emerald-50 text-emerald-700 border-emerald-200/70",
@@ -99,16 +96,16 @@ function formatFileSize(bytes: number) {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
-function getFileTypeLabel(fileType?: string) {
-  if (!fileType) return "DOCUMENT";
+function getFileTypeLabel(fileType = "", title = "") {
+  const type = fileType.toLowerCase();
+  const ext = title.split(".").pop()?.toLowerCase() || "";
 
-  if (fileType.includes("pdf")) {
-    return "PDF";
-  }
-
-  if (fileType.includes("wordprocessingml")) {
-    return "DOCX";
-  }
+  if (type.includes("pdf") || ext === "pdf") return "PDF";
+  if (type.includes("wordprocessingml") || ext === "docx") return "DOCX";
+  if (type.includes("spreadsheet") || ext === "xlsx") return "XLSX";
+  if (type.startsWith("image/") || ["jpg", "jpeg", "png"].includes(ext))
+    return "IMAGE";
+  if (type.includes("presentation")) return "PPTX";
 
   return "FILE";
 }
@@ -143,7 +140,6 @@ export default function DocumentsPage() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DocumentItem | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
-
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const showToast = (type: "success" | "error", message: string) => {
@@ -153,10 +149,6 @@ export default function DocumentsPage() {
       setToast((current) => (current?.id === id ? null : current));
     }, 3500);
   };
-
-  useEffect(() => {
-    fetchDocuments();
-  }, []);
 
   const fetchDocuments = async () => {
     try {
@@ -170,18 +162,16 @@ export default function DocumentsPage() {
     }
   };
 
+  useEffect(() => {
+    fetchDocuments();
+  }, []);
+
   const selectFile = (selected: File | null) => {
     if (!selected) return;
 
-    const isValidDocument =
-      selected.type === "application/pdf" ||
-      selected.type ===
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
-      selected.name.toLowerCase().endsWith(".pdf") ||
-      selected.name.toLowerCase().endsWith(".docx");
-
-    if (!isValidDocument) {
-      showToast("error", "Please select a PDF or DOCX file");
+    const ext = selected.name.split(".").pop()?.toLowerCase() || "";
+    if (!ALLOWED_EXTENSIONS.includes(ext)) {
+      showToast("error", "Please select a PDF, DOCX, XLSX, JPG or PNG file");
       return;
     }
 
@@ -206,8 +196,7 @@ export default function DocumentsPage() {
   const handleDrop = (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     setIsDragging(false);
-    const dropped = e.dataTransfer.files?.[0] || null;
-    selectFile(dropped);
+    selectFile(e.dataTransfer.files?.[0] || null);
   };
 
   const handleUpload = async () => {
@@ -274,13 +263,11 @@ export default function DocumentsPage() {
     (doc.title || "").toLowerCase().includes(searchTerm.toLowerCase()),
   );
 
-  if (loading) {
-    return <DocumentsSkeleton />;
-  }
+  if (loading) return <DocumentsSkeleton />;
 
   return (
     <div className="w-full min-h-screen bg-linear-to-br from-[#F4F7FB] via-[#F8FAFF] to-[#EEF3FA] text-slate-900">
-      {/* Floating Glass Toast */}
+      {/* Toast */}
       <AnimatePresence>
         {toast && (
           <motion.div
@@ -301,6 +288,7 @@ export default function DocumentsPage() {
             </p>
             <button
               onClick={() => setToast(null)}
+              aria-label="Close"
               className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
             >
               <X className="w-3.5 h-3.5" />
@@ -309,7 +297,7 @@ export default function DocumentsPage() {
         )}
       </AnimatePresence>
 
-      {/* Delete Confirmation Modal */}
+      {/* Delete confirmation */}
       <AnimatePresence>
         {deleteTarget && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -330,7 +318,6 @@ export default function DocumentsPage() {
               <div className="w-12 h-12 rounded-2xl bg-rose-50 border border-rose-100 flex items-center justify-center text-rose-600 mb-4">
                 <Trash2 className="w-5 h-5" />
               </div>
-
               <h3 className="text-lg font-bold text-slate-900">
                 Delete Document?
               </h3>
@@ -341,7 +328,6 @@ export default function DocumentsPage() {
                 </span>
                 ? This action cannot be undone.
               </p>
-
               <div className="flex items-center justify-end gap-3 mt-6">
                 <button
                   onClick={() => setDeleteTarget(null)}
@@ -353,16 +339,10 @@ export default function DocumentsPage() {
                 <button
                   onClick={confirmDelete}
                   disabled={Boolean(deletingId)}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white text-sm font-semibold shadow-sm shadow-rose-600/20 transition-all cursor-pointer"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white text-sm font-semibold transition-all cursor-pointer"
                 >
-                  {deletingId ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Deleting...</span>
-                    </>
-                  ) : (
-                    <span>Delete Document</span>
-                  )}
+                  {deletingId && <Loader2 className="w-4 h-4 animate-spin" />}
+                  {deletingId ? "Deleting..." : "Delete Document"}
                 </button>
               </div>
             </motion.div>
@@ -376,7 +356,7 @@ export default function DocumentsPage() {
         animate="visible"
         className="w-full px-5 sm:px-7 lg:px-9 py-6 lg:py-8 space-y-6"
       >
-        {/* Hero Header */}
+        {/* Header */}
         <motion.section
           variants={itemVariants}
           className="relative overflow-hidden rounded-3xl bg-white/85 backdrop-blur-xl border border-white shadow-[0_8px_30px_rgb(15,23,42,0.04)] px-6 sm:px-8 py-7"
@@ -387,7 +367,6 @@ export default function DocumentsPage() {
             transition={{ duration: 11, repeat: Infinity, ease: "easeInOut" }}
             className="pointer-events-none absolute -top-20 -right-12 w-72 h-72 rounded-full bg-linear-to-br from-blue-200/50 via-indigo-200/35 to-transparent blur-3xl"
           />
-
           <div className="relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50/90 border border-blue-100 text-xs font-medium text-blue-700 mb-3">
@@ -405,21 +384,18 @@ export default function DocumentsPage() {
                 files in one workspace.
               </p>
             </div>
-
-            <div className="flex items-center gap-3 self-start sm:self-center">
-              <div className="px-4 py-2.5 rounded-2xl bg-slate-50/90 border border-slate-200/70 text-right">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                  Total Files
-                </p>
-                <p className="text-xl font-bold text-slate-900 tabular-nums">
-                  {documents.length}
-                </p>
-              </div>
+            <div className="self-start sm:self-center px-4 py-2.5 rounded-2xl bg-slate-50/90 border border-slate-200/70 text-right">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                Total Files
+              </p>
+              <p className="text-xl font-bold text-slate-900 tabular-nums">
+                {documents.length}
+              </p>
             </div>
           </div>
         </motion.section>
 
-        {/* Interactive Drag & Drop Upload Zone */}
+        {/* Upload zone */}
         <motion.section
           variants={itemVariants}
           className="rounded-2xl bg-white/90 backdrop-blur-md border border-slate-200/70 shadow-[0_4px_20px_rgb(15,23,42,0.03)] p-5 sm:p-6"
@@ -433,14 +409,14 @@ export default function DocumentsPage() {
               isDragging
                 ? "border-blue-500 bg-blue-50/70 scale-[1.005]"
                 : file
-                  ? "border-blue-200 bg-linear-to-r from-blue-50/50 via-indigo-50/30 to-white"
+                  ? "border-blue-200 bg-blue-50/40"
                   : "border-slate-200 hover:border-blue-300 hover:bg-slate-50/70 cursor-pointer"
             }`}
           >
             <input
               ref={fileInputRef}
               type="file"
-              accept=".pdf,.docx"
+              accept={ALLOWED_EXTENSIONS.map((e) => `.${e}`).join(",")}
               onChange={(e) => selectFile(e.target.files?.[0] || null)}
               className="hidden"
             />
@@ -456,7 +432,9 @@ export default function DocumentsPage() {
                 >
                   <div className="flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
                     <motion.div
-                      animate={isDragging ? { y: -4, scale: 1.08 } : { y: 0 }}
+                      animate={
+                        isDragging ? { y: -4, scale: 1.08 } : { y: 0, scale: 1 }
+                      }
                       className="w-13 h-13 rounded-2xl bg-linear-to-br from-blue-500 to-indigo-600 text-white flex items-center justify-center shadow-lg shadow-blue-500/25 shrink-0"
                     >
                       <UploadCloud className="w-6 h-6" />
@@ -475,9 +453,8 @@ export default function DocumentsPage() {
                       </p>
                     </div>
                   </div>
-
                   <span className="px-3 py-1 rounded-full bg-slate-100 text-slate-500 text-xs font-medium shrink-0">
-                    All type of document format supported
+                    PDF, DOCX, XLSX, PPTX, JPG and PNG supported
                   </span>
                 </motion.div>
               ) : (
@@ -489,7 +466,7 @@ export default function DocumentsPage() {
                   className="flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                 >
                   <div className="flex items-center gap-3.5 min-w-0">
-                    <div className="w-12 h-12 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-md shadow-blue-600/25 shrink-0">
+                    <div className="w-12 h-12 rounded-2xl bg-blue-600 text-white flex items-center justify-center shrink-0">
                       <FileUp className="w-5 h-5" />
                     </div>
                     <div className="min-w-0">
@@ -501,7 +478,6 @@ export default function DocumentsPage() {
                       </p>
                     </div>
                   </div>
-
                   <div className="flex items-center gap-2.5 shrink-0">
                     <button
                       type="button"
@@ -514,7 +490,6 @@ export default function DocumentsPage() {
                     >
                       Change
                     </button>
-
                     <motion.button
                       type="button"
                       whileHover={{ y: -1 }}
@@ -524,19 +499,14 @@ export default function DocumentsPage() {
                         handleUpload();
                       }}
                       disabled={uploading}
-                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-linear-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 disabled:opacity-70 text-white text-sm font-semibold shadow-md shadow-blue-600/25 transition-all cursor-pointer"
+                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-linear-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 disabled:opacity-70 text-white text-sm font-semibold transition-all cursor-pointer"
                     >
                       {uploading ? (
-                        <>
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                          <span>Uploading...</span>
-                        </>
+                        <Loader2 className="w-4 h-4 animate-spin" />
                       ) : (
-                        <>
-                          <UploadCloud className="w-4 h-4" />
-                          <span>Upload Document</span>
-                        </>
+                        <UploadCloud className="w-4 h-4" />
                       )}
+                      {uploading ? "Uploading..." : "Upload Document"}
                     </motion.button>
                   </div>
                 </motion.div>
@@ -545,7 +515,7 @@ export default function DocumentsPage() {
           </div>
         </motion.section>
 
-        {/* Search & View Switcher Toolbar */}
+        {/* Search and view switcher */}
         <motion.section
           variants={itemVariants}
           className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4"
@@ -557,13 +527,13 @@ export default function DocumentsPage() {
               placeholder="Search documents by title..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-11 pr-10 py-3 rounded-2xl bg-white/90 backdrop-blur-md border border-slate-200/80 shadow-[0_2px_10px_rgb(15,23,42,0.02)] text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-blue-400 focus:ring-4 focus:ring-blue-500/10 transition-all"
+              className="w-full pl-11 pr-10 py-3 rounded-2xl bg-white/90 border border-slate-200/80 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-blue-400 focus:ring-4 focus:ring-blue-500/10 transition-all"
             />
             {searchTerm && (
               <button
                 onClick={() => setSearchTerm("")}
                 aria-label="Clear search"
-                className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -574,11 +544,10 @@ export default function DocumentsPage() {
             <span className="text-xs font-medium text-slate-500 tabular-nums">
               Showing {filteredDocuments.length} of {documents.length}
             </span>
-
-            {/* Animated View Mode Pill */}
             <div className="inline-flex items-center p-1 rounded-xl bg-white/90 border border-slate-200/80 shadow-2xs">
               {(["grid", "list"] as const).map((mode) => {
                 const isActive = viewMode === mode;
+                const Icon = mode === "grid" ? LayoutGrid : List;
                 return (
                   <button
                     key={mode}
@@ -601,11 +570,7 @@ export default function DocumentsPage() {
                       />
                     )}
                     <span className="relative z-10 flex items-center gap-1.5">
-                      {mode === "grid" ? (
-                        <LayoutGrid className="w-3.5 h-3.5" />
-                      ) : (
-                        <List className="w-3.5 h-3.5" />
-                      )}
+                      <Icon className="w-3.5 h-3.5" />
                       <span className="capitalize">{mode}</span>
                     </span>
                   </button>
@@ -615,11 +580,11 @@ export default function DocumentsPage() {
           </div>
         </motion.section>
 
-        {/* Documents Grid / List */}
+        {/* Documents */}
         {filteredDocuments.length === 0 ? (
           <motion.div
             variants={itemVariants}
-            className="rounded-3xl bg-white/90 backdrop-blur-md border border-slate-200/70 py-16 px-6 flex flex-col items-center justify-center text-center shadow-[0_4px_20px_rgb(15,23,42,0.03)]"
+            className="rounded-3xl bg-white/90 border border-slate-200/70 py-16 px-6 flex flex-col items-center text-center"
           >
             <div className="w-16 h-16 rounded-2xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-500 mb-4">
               <FolderOpen className="w-7 h-7" />
@@ -637,7 +602,7 @@ export default function DocumentsPage() {
             {searchTerm && (
               <button
                 onClick={() => setSearchTerm("")}
-                className="mt-4 px-4 py-2 rounded-xl bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold transition-colors cursor-pointer"
+                className="mt-4 px-4 py-2 rounded-xl bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold cursor-pointer"
               >
                 Clear search filter
               </button>
@@ -665,43 +630,27 @@ export default function DocumentsPage() {
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, scale: 0.94, y: -8 }}
                     transition={{ duration: 0.35, ease: EASE_SMOOTH }}
-                    whileHover={{
-                      y: viewMode === "grid" ? -4 : -2,
-                      transition: {
-                        type: "spring",
-                        stiffness: 350,
-                        damping: 24,
-                      },
-                    }}
-                    className={`group relative rounded-2xl bg-white/90 backdrop-blur-md border border-slate-200/75 shadow-[0_4px_18px_rgb(15,23,42,0.03)] hover:shadow-[0_14px_30px_rgb(37,99,235,0.08)] hover:border-blue-200/90 transition-all duration-300 ${
+                    whileHover={{ y: viewMode === "grid" ? -4 : -2 }}
+                    className={`group relative rounded-2xl bg-white/90 border border-slate-200/75 shadow-[0_4px_18px_rgb(15,23,42,0.03)] hover:shadow-[0_14px_30px_rgb(37,99,235,0.08)] hover:border-blue-200/90 transition-shadow duration-300 ${
                       viewMode === "grid"
                         ? "p-5 flex flex-col justify-between gap-5"
                         : "px-5 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4"
                     }`}
                   >
-                    {/* Document Info */}
                     <div className="flex items-start gap-3.5 min-w-0">
-                      <div className="w-11 h-11 rounded-xl bg-linear-to-br from-blue-50 to-indigo-50 border border-blue-100/90 flex items-center justify-center text-blue-600 group-hover:from-blue-600 group-hover:to-indigo-600 group-hover:text-white group-hover:border-transparent group-hover:shadow-md group-hover:shadow-blue-600/20 transition-all duration-300 shrink-0">
+                      <div className="w-11 h-11 rounded-xl bg-blue-50 border border-blue-100/90 flex items-center justify-center text-blue-600 group-hover:bg-blue-600 group-hover:text-white transition-colors duration-300 shrink-0">
                         <FileText className="w-5 h-5" />
                       </div>
-
                       <div className="min-w-0 flex-1">
-                        <Link
-                          href={`/documents/${doc._id}`}
-                          className="block group/link"
-                        >
-                          <h2 className="text-[15px] font-semibold text-slate-900 group-hover/link:text-blue-600 truncate transition-colors">
+                        <Link href={`/documents/${doc._id}`} className="block">
+                          <h2 className="text-[15px] font-semibold text-slate-900 hover:text-blue-600 truncate transition-colors">
                             {doc.title}
                           </h2>
                         </Link>
-
                         <div className="flex flex-wrap items-center gap-2 mt-2">
-                          {doc.fileType && (
-                            <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold uppercase tracking-wider bg-slate-100 text-slate-600 border border-slate-200/60">
-                              {getFileTypeLabel(doc.fileType)}
-                            </span>
-                          )}
-
+                          <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold uppercase tracking-wider bg-slate-100 text-slate-600 border border-slate-200/60">
+                            {getFileTypeLabel(doc.fileType, doc.title)}
+                          </span>
                           {doc.status && (
                             <span
                               className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium border capitalize ${statusStyle.pill}`}
@@ -713,7 +662,6 @@ export default function DocumentsPage() {
                             </span>
                           )}
                         </div>
-
                         <div className="flex items-center gap-1.5 text-xs text-slate-400 mt-2.5">
                           <Calendar className="w-3.5 h-3.5" />
                           <span>
@@ -731,7 +679,6 @@ export default function DocumentsPage() {
                       </div>
                     </div>
 
-                    {/* Action Bar */}
                     <div
                       className={`flex items-center gap-2 shrink-0 ${
                         viewMode === "grid"
@@ -741,16 +688,15 @@ export default function DocumentsPage() {
                     >
                       <Link
                         href={`/documents/${doc._id}`}
-                        className="flex-1 md:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-600 text-blue-700 hover:text-white border border-blue-100 hover:border-blue-600 text-xs font-semibold transition-all duration-200"
+                        className="flex-1 md:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-600 text-blue-700 hover:text-white border border-blue-100 text-xs font-semibold transition-colors"
                       >
                         <Eye className="w-3.5 h-3.5" />
                         <span>View</span>
                       </Link>
-
                       <button
                         onClick={() => handleDownload(doc._id, doc.title)}
                         disabled={isDownloading}
-                        className="flex-1 md:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-900 text-slate-700 hover:text-white border border-slate-200/80 hover:border-slate-900 text-xs font-semibold transition-all duration-200 disabled:opacity-60 cursor-pointer"
+                        className="flex-1 md:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-900 text-slate-700 hover:text-white border border-slate-200/80 text-xs font-semibold transition-colors disabled:opacity-60 cursor-pointer"
                       >
                         {isDownloading ? (
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -759,11 +705,10 @@ export default function DocumentsPage() {
                         )}
                         <span>{isDownloading ? "Saving" : "Download"}</span>
                       </button>
-
                       <button
                         onClick={() => setDeleteTarget(doc)}
                         aria-label={`Delete ${doc.title}`}
-                        className="inline-flex items-center justify-center p-2 rounded-xl bg-white hover:bg-rose-50 text-slate-400 hover:text-rose-600 border border-slate-200/80 hover:border-rose-200 transition-all duration-200 cursor-pointer"
+                        className="inline-flex items-center justify-center p-2 rounded-xl bg-white hover:bg-rose-50 text-slate-400 hover:text-rose-600 border border-slate-200/80 transition-colors cursor-pointer"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
