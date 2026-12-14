@@ -106,7 +106,37 @@ export const askQuestion = async (id: string, question: string) => {
 };
 
 //Chat history
-export const getChatHistory =
+export const getChatHistory = async (id: string) => {
+  const token = localStorage.getItem("token");
+
+  const response = await api.get(`/documents/${id}/chat-history`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  return response.data;
+};
+
+//Generate key points
+export const generateKeyPoints = async (id: string) => {
+  const token = localStorage.getItem("token");
+
+  const response = await api.post(
+    `/documents/${id}/key-points`,
+    {},
+    {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    },
+  );
+
+  return response.data;
+};
+
+//generate flash cards
+export const generateFlashcards =
   async (id: string) => {
     const token =
       localStorage.getItem(
@@ -114,8 +144,9 @@ export const getChatHistory =
       );
 
     const response =
-      await api.get(
-        `/documents/${id}/chat-history`,
+      await api.post(
+        `/documents/${id}/flashcards`,
+        {},
         {
           headers: {
             Authorization:

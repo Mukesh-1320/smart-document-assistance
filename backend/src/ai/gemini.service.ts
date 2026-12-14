@@ -104,3 +104,83 @@ export const generateEmbedding =
       []
     );
   };
+
+//Generate key points
+export const generateKeyPoints =
+  async (
+    documentText: string
+  ) => {
+    return generateText(`
+You are an AI document assistant.
+
+Extract the 10 most important key points from the document.
+
+Rules:
+- Use concise bullet points.
+- Focus on the most important information.
+- Do not repeat information.
+- Make the points easy to read.
+
+DOCUMENT:
+
+${documentText}
+`);
+  };
+
+// Generate flash cards 
+export const generateFlashcards =
+  async (
+    documentText: string
+  ) => {
+    return generateText(`
+You are an AI learning assistant.
+
+Generate exactly 10 flashcards from the document.
+
+Return ONLY valid JSON.
+
+Format:
+
+[
+  {
+    "question": "...",
+    "answer": "..."
+  }
+]
+
+Rules:
+- Important concepts only
+- Questions must be concise
+- Answers must be concise
+- No markdown
+- No explanation outside JSON
+
+DOCUMENT:
+
+${documentText}
+`);
+  };
+
+//Generate study notes
+export const generateStudyNotes =
+  async (
+    documentText: string
+  ) => {
+    return generateText(`
+You are an expert study assistant.
+
+Convert this document into structured study notes.
+
+Rules:
+- Use headings and subheadings.
+- Explain concepts clearly.
+- Include important definitions.
+- Use bullet points where helpful.
+- Keep notes concise but educational.
+- Organize content logically.
+
+DOCUMENT:
+
+${documentText}
+`);
+  };

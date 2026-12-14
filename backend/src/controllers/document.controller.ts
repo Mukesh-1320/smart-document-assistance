@@ -4,7 +4,9 @@ import { extractPdfText } from "../services/pdf.service";
 import fs from "fs";
 import {
   generateEmbedding,
+  generateFlashcards,
   generateSummary as generateGeminiSummary,
+  generateKeyPoints,
 } from "../ai/gemini.service";
 import { askDocumentQuestion } from "../ai/gemini.service";
 import Conversation from "../models/Conversation";
@@ -338,6 +340,37 @@ export const getChatHistory = async (req: Request, res: Response) => {
     return res.status(500).json({
       success: false,
       message: "Server Error",
+    });
+  }
+};
+
+//Generate key pints
+export const getKeyPoints = async (req: Request, res: Response) => {
+  try {
+    const document = await Document.findById(req.params.id);
+
+    if (!document) {
+      return res.status(404).json({
+        success: false,
+        message: "Document not found",
+      });
+    }
+
+    const keyPoints = await generateKeyPoints(document.extractedText || "");
+
+    document.keyPoints = keyPoints;
+    await document.save();
+
+    return res.status(200).json({
+      success: true,
+      keyPoints,
+    });
+  } catch (error) {
+    console.error(error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to generate key points",
     });
   }
 };

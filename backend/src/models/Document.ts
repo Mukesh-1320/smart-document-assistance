@@ -13,6 +13,7 @@ export interface IDocument extends MongooseDocument {
   }[];
   status: string;
   summary?: string;
+  keyPoints?: string;
 }
 
 const documentSchema = new Schema<IDocument>(
@@ -61,6 +62,11 @@ const documentSchema = new Schema<IDocument>(
       },
     ],
     summary: {
+      type: String,
+      default: "",
+    },
+
+    keyPoints: {
       type: String,
       default: "",
     },

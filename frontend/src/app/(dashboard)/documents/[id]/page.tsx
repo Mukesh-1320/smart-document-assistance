@@ -5,18 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { motion, AnimatePresence, type Variants } from "framer-motion";
 import {
-  ArrowLeft,
-  FileText,
-  Download,
-  Copy,
-  Check,
-  X,
-  Calendar,
-  Sparkles,
-  FileWarning,
-  Loader2,
-  CheckCircle2,
-  AlertCircle,
+  ArrowLeft, FileText, Download, Copy, Check, X, Calendar, Sparkles,
+  FileWarning, Loader2, CheckCircle2, AlertCircle,
 } from "lucide-react";
 import {
   getDocumentById,
@@ -24,6 +14,7 @@ import {
   generateSummary,
   askQuestion,
   getChatHistory,
+  generateKeyPoints,
 } from "@/services/document.service";
 
 interface DocumentDetail {
@@ -33,6 +24,7 @@ interface DocumentDetail {
   status?: string;
   extractedText?: string;
   summary?: string;
+  keyPoints?: string;
   createdAt?: string;
 }
 
@@ -42,39 +34,23 @@ interface ToastState {
   message: string;
 }
 
-type ChatMessage = {
-  role: "user" | "assistant";
-  content: string;
-};
+type ChatMessage = { role: "user" | "assistant"; content: string };
 
 const EASE_SMOOTH: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
 const containerVariants: Variants = {
   hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: { staggerChildren: 0.07 },
-  },
+  visible: { opacity: 1, transition: { staggerChildren: 0.07 } },
 };
 
 const itemVariants: Variants = {
   hidden: { opacity: 0, y: 18, scale: 0.985 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    scale: 1,
-    transition: { duration: 0.5, ease: EASE_SMOOTH },
-  },
+  visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.5, ease: EASE_SMOOTH } },
 };
 
 function getStatusStyles(status?: string) {
   const normalized = (status || "").toLowerCase();
-  if (
-    normalized.includes("complete") ||
-    normalized.includes("ready") ||
-    normalized.includes("processed") ||
-    normalized.includes("active")
-  ) {
+  if (["complete", "ready", "processed", "active"].some((s) => normalized.includes(s))) {
     return { pill: "bg-emerald-50 text-emerald-700 border-emerald-200/70", dot: "bg-emerald-500" };
   }
   if (normalized.includes("pending") || normalized.includes("process")) {
@@ -103,6 +79,29 @@ function formatMessage(text: string) {
     .map((part, i) => (i % 2 ? <strong key={i}>{part}</strong> : part));
 }
 
+// Shows the AI's list as real bullet points
+function KeyPoints({ text }: { text: string }) {
+  const marker = /^\s*([*•-]|\d+\.)\s+/;
+
+  return (
+    <div className="space-y-2 text-sm leading-relaxed text-slate-700">
+      {text
+        .split("\n")
+        .filter((line) => line.trim())
+        .map((line, i) =>
+          marker.test(line) ? (
+            <div key={i} className="flex gap-3">
+              <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-600" />
+              <p>{formatMessage(line.replace(marker, ""))}</p>
+            </div>
+          ) : (
+            <p key={i}>{formatMessage(line)}</p>
+          )
+        )}
+    </div>
+  );
+}
+
 function DocumentDetailsSkeleton() {
   return (
     <div className="w-full min-h-screen bg-[#F4F7FB] px-5 sm:px-7 lg:px-9 py-6 lg:py-8 animate-pulse space-y-6">
@@ -123,6 +122,8 @@ export default function DocumentDetailsPage() {
   const [toast, setToast] = useState<ToastState | null>(null);
   const [summary, setSummary] = useState("");
   const [generatingSummary, setGeneratingSummary] = useState(false);
+  const [keyPoints, setKeyPoints] = useState("");
+  const [generatingKeyPoints, setGeneratingKeyPoints] = useState(false);
   const [question, setQuestion] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [asking, setAsking] = useState(false);
@@ -142,14 +143,15 @@ export default function DocumentDetailsPage() {
         const data = await getDocumentById(params.id as string);
         setDoc(data.document || null);
         setSummary(data.document?.summary || "");
+        setKeyPoints(data.document?.keyPoints || "");
 
-        // Load chat history
         const chatData = await getChatHistory(params.id as string);
-        const history = chatData.messages.flatMap((msg: any) => [
-          { role: "user", content: msg.question },
-          { role: "assistant", content: msg.answer },
-        ]);
-        setMessages(history);
+        setMessages(
+          chatData.messages.flatMap((msg: any) => [
+            { role: "user", content: msg.question },
+            { role: "assistant", content: msg.answer },
+          ])
+        );
       } catch (error) {
         console.error(error);
       } finally {
@@ -161,7 +163,7 @@ export default function DocumentDetailsPage() {
   }, [params.id]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [messages]);
 
   const handleCopyText = async () => {
@@ -219,6 +221,22 @@ export default function DocumentDetailsPage() {
     }
   };
 
+  const handleGenerateKeyPoints = async () => {
+    if (!doc) return;
+
+    try {
+      setGeneratingKeyPoints(true);
+      const data = await generateKeyPoints(doc._id);
+      setKeyPoints(data.keyPoints);
+      showToast("success", "Key points generated");
+    } catch (error) {
+      console.error(error);
+      showToast("error", "Failed to generate key points");
+    } finally {
+      setGeneratingKeyPoints(false);
+    }
+  };
+
   const handleAskQuestion = async () => {
     if (!question.trim() || !doc || asking) return;
 
@@ -243,28 +261,21 @@ export default function DocumentDetailsPage() {
 
   if (!doc) {
     return (
-      <div className="w-full min-h-screen bg-linear-to-br from-[#F4F7FB] via-[#F8FAFF] to-[#EEF3FA] flex items-center justify-center p-6">
-        <motion.div
-          initial={{ opacity: 0, y: 16, scale: 0.96 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ duration: 0.45, ease: EASE_SMOOTH }}
-          className="max-w-md w-full rounded-3xl bg-white/90 backdrop-blur-xl border border-slate-200/80 shadow-[0_12px_40px_rgba(15,23,42,0.06)] p-8 text-center"
-        >
-          <div className="w-14 h-14 rounded-2xl bg-rose-50 border border-rose-100 flex items-center justify-center text-rose-500 mx-auto mb-4">
-            <FileWarning className="w-7 h-7" />
-          </div>
+      <div className="w-full min-h-screen bg-[#F4F7FB] flex items-center justify-center p-6">
+        <div className="max-w-md w-full rounded-3xl bg-white border border-slate-200/80 p-8 text-center">
+          <FileWarning className="w-10 h-10 text-rose-500 mx-auto mb-4" />
           <h1 className="text-xl font-bold text-slate-900">Document Not Found</h1>
           <p className="text-sm text-slate-500 mt-2">
             This document may have been deleted or the link is no longer valid.
           </p>
           <Link
             href="/documents"
-            className="mt-6 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-blue-700 text-white text-sm font-semibold transition-colors"
+            className="mt-6 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-blue-700 text-white text-sm font-semibold"
           >
             <ArrowLeft className="w-4 h-4" />
-            <span>Back to Documents</span>
+            Back to Documents
           </Link>
-        </motion.div>
+        </div>
       </div>
     );
   }
@@ -273,7 +284,7 @@ export default function DocumentDetailsPage() {
 
   return (
     <div className="w-full min-h-screen bg-linear-to-br from-[#F4F7FB] via-[#F8FAFF] to-[#EEF3FA] text-slate-900">
-      {/* Floating Glass Toast */}
+      {/* Toast */}
       <AnimatePresence>
         {toast && (
           <motion.div
@@ -281,8 +292,7 @@ export default function DocumentDetailsPage() {
             initial={{ opacity: 0, y: -20, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -16, scale: 0.95 }}
-            transition={{ type: "spring", stiffness: 420, damping: 28 }}
-            className="fixed top-5 right-5 z-50 flex items-center gap-3 px-4 py-3 rounded-2xl bg-white/95 backdrop-blur-xl border border-slate-200/80 shadow-[0_12px_32px_rgba(15,23,42,0.12)]"
+            className="fixed top-5 right-5 z-50 flex items-center gap-3 px-4 py-3 rounded-2xl bg-white border border-slate-200/80 shadow-[0_12px_32px_rgba(15,23,42,0.12)]"
           >
             {toast.type === "success" ? (
               <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />
@@ -290,11 +300,7 @@ export default function DocumentDetailsPage() {
               <AlertCircle className="w-5 h-5 text-rose-500 shrink-0" />
             )}
             <p className="text-sm font-medium text-slate-800">{toast.message}</p>
-            <button
-              onClick={() => setToast(null)}
-              aria-label="Close"
-              className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
-            >
+            <button onClick={() => setToast(null)} aria-label="Close" className="p-1 text-slate-400 hover:text-slate-600">
               <X className="w-3.5 h-3.5" />
             </button>
           </motion.div>
@@ -307,18 +313,17 @@ export default function DocumentDetailsPage() {
         animate="visible"
         className="w-full px-5 sm:px-7 lg:px-9 py-6 lg:py-8 space-y-6"
       >
-        {/* Top Breadcrumb Navigation */}
-        <motion.div variants={itemVariants} className="flex items-center gap-2">
+        <motion.div variants={itemVariants}>
           <Link
             href="/documents"
-            className="group inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/85 hover:bg-white border border-slate-200/80 text-sm font-medium text-slate-600 hover:text-blue-700 shadow-2xs transition-all"
+            className="group inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-slate-200/80 text-sm font-medium text-slate-600 hover:text-blue-700"
           >
             <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-0.5" />
-            <span>Back to Documents</span>
+            Back to Documents
           </Link>
         </motion.div>
 
-        {/* Document Hero Card */}
+        {/* Document header */}
         <motion.section
           variants={itemVariants}
           className="relative overflow-hidden rounded-3xl bg-white/85 backdrop-blur-xl border border-white shadow-[0_8px_30px_rgb(15,23,42,0.04)] px-6 sm:px-8 py-7"
@@ -332,10 +337,9 @@ export default function DocumentDetailsPage() {
 
           <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
             <div className="flex items-start gap-4 min-w-0">
-              <div className="w-14 h-14 rounded-2xl bg-linear-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center shadow-lg shadow-blue-600/25 shrink-0">
+              <div className="w-14 h-14 rounded-2xl bg-linear-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center shrink-0">
                 <FileText className="w-6 h-6" />
               </div>
-
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2 mb-2">
                   {doc.fileType && (
@@ -343,16 +347,14 @@ export default function DocumentDetailsPage() {
                       {getFileTypeLabel(doc.fileType)}
                     </span>
                   )}
-
                   {doc.status && (
                     <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium border capitalize ${statusStyle.pill}`}>
                       <span className={`w-1.5 h-1.5 rounded-full ${statusStyle.dot}`} />
                       {doc.status}
                     </span>
                   )}
-
                   {doc.createdAt && (
-                    <span className="inline-flex items-center gap-1.5 text-xs text-slate-500 ml-1">
+                    <span className="inline-flex items-center gap-1.5 text-xs text-slate-500">
                       <Calendar className="w-3.5 h-3.5 text-slate-400" />
                       {new Date(doc.createdAt).toLocaleDateString("en-US", {
                         month: "short",
@@ -362,32 +364,19 @@ export default function DocumentDetailsPage() {
                     </span>
                   )}
                 </div>
-
-                <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 wrap-break-word">
-                  {doc.title}
-                </h1>
+                <h1 className="text-2xl sm:text-3xl font-bold tracking-tight wrap-break-word">{doc.title}</h1>
               </div>
             </div>
 
-            {/* Action Buttons */}
             <div className="flex flex-wrap items-center gap-3 shrink-0">
               <motion.button
                 whileHover={{ y: -1 }}
                 whileTap={{ scale: 0.98 }}
                 onClick={handleCopyText}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/90 text-sm font-semibold shadow-2xs transition-all cursor-pointer"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/90 text-sm font-semibold cursor-pointer"
               >
-                {copied ? (
-                  <>
-                    <Check className="w-4 h-4 text-emerald-600" />
-                    <span className="text-emerald-700">Copied</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-4 h-4 text-slate-500" />
-                    <span>Copy Text</span>
-                  </>
-                )}
+                {copied ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4 text-slate-500" />}
+                {copied ? "Copied" : "Copy Text"}
               </motion.button>
 
               <motion.button
@@ -395,73 +384,67 @@ export default function DocumentDetailsPage() {
                 whileTap={{ scale: 0.98 }}
                 onClick={handleDownload}
                 disabled={downloading}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-linear-to-r from-slate-900 to-blue-950 hover:from-blue-600 hover:to-indigo-600 text-white text-sm font-semibold shadow-lg shadow-blue-950/15 disabled:opacity-60 transition-all duration-300 cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-linear-to-r from-slate-900 to-blue-950 hover:from-blue-600 hover:to-indigo-600 text-white text-sm font-semibold disabled:opacity-60 cursor-pointer"
               >
-                {downloading ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Downloading...</span>
-                  </>
-                ) : (
-                  <>
-                    <Download className="w-4 h-4 text-blue-200" />
-                    <span>Download Document</span>
-                  </>
-                )}
+                {downloading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+                {downloading ? "Downloading..." : "Download Document"}
               </motion.button>
             </div>
           </div>
         </motion.section>
 
         {/* AI Summary */}
-        <motion.section
-          variants={itemVariants}
-          className="rounded-3xl bg-white/95 backdrop-blur-md border border-slate-200/80 shadow-[0_6px_28px_rgb(15,23,42,0.04)] p-6"
-        >
+        <motion.section variants={itemVariants} className="rounded-3xl bg-white p-6 border border-slate-200">
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             <div>
               <h2 className="text-xl font-bold flex items-center gap-2">
                 <Sparkles className="w-5 h-5 text-blue-600" />
                 AI Summary
               </h2>
-              <p className="text-sm text-slate-500 mt-1">
-                Generate a concise overview of this document
-              </p>
+              <p className="text-sm text-slate-500 mt-1">Generate a concise overview of this document</p>
             </div>
-
             <button
               onClick={handleGenerateSummary}
               disabled={generatingSummary}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-60"
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-60"
             >
-              {generatingSummary ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  Generating...
-                </>
-              ) : (
-                <>
-                  <Sparkles className="w-4 h-4" />
-                  Generate Summary
-                </>
-              )}
+              {generatingSummary ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+              {generatingSummary ? "Generating..." : "Generate Summary"}
             </button>
           </div>
 
           {summary && (
             <div className="mt-6 rounded-2xl bg-blue-50 border border-blue-100 p-5">
-              <p className="text-slate-700 leading-relaxed whitespace-pre-wrap">
-                {formatMessage(summary)}
-              </p>
+              <p className="text-slate-700 leading-relaxed whitespace-pre-wrap">{formatMessage(summary)}</p>
+            </div>
+          )}
+        </motion.section>
+
+        {/* Key Points */}
+        <motion.section variants={itemVariants} className="rounded-3xl bg-white p-6 border border-slate-200">
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <div>
+              <h2 className="text-xl font-bold">Key Points</h2>
+              <p className="text-sm text-slate-500 mt-1">Extract the most important information.</p>
+            </div>
+            <button
+              onClick={handleGenerateKeyPoints}
+              disabled={generatingKeyPoints}
+              className="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-xl disabled:opacity-60"
+            >
+              {generatingKeyPoints ? "Generating..." : "Generate Key Points"}
+            </button>
+          </div>
+
+          {keyPoints && (
+            <div className="mt-5 p-5 rounded-2xl bg-indigo-50 border border-indigo-100">
+              <KeyPoints text={keyPoints} />
             </div>
           )}
         </motion.section>
 
         {/* Ask Question */}
-        <motion.section
-          variants={itemVariants}
-          className="rounded-3xl bg-white p-6 border border-slate-200"
-        >
+        <motion.section variants={itemVariants} className="rounded-3xl bg-white p-6 border border-slate-200">
           <h2 className="text-xl font-bold mb-4">Ask About This Document</h2>
 
           <div className="flex gap-3">
@@ -484,20 +467,13 @@ export default function DocumentDetailsPage() {
 
           <div className="mt-6 space-y-4">
             {messages.map((message, index) => (
-              <div
-                key={index}
-                className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}
-              >
+              <div key={index} className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}>
                 <div
                   className={`max-w-[80%] rounded-2xl px-4 py-3 ${
-                    message.role === "user"
-                      ? "bg-blue-600 text-white"
-                      : "bg-slate-100 text-slate-800"
+                    message.role === "user" ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-800"
                   }`}
                 >
-                  <p className="text-sm whitespace-pre-wrap">
-                    {formatMessage(message.content)}
-                  </p>
+                  <p className="text-sm whitespace-pre-wrap">{formatMessage(message.content)}</p>
                 </div>
               </div>
             ))}
@@ -509,7 +485,6 @@ export default function DocumentDetailsPage() {
             </div>
           )}
 
-          {/* Auto scroll target */}
           <div ref={messagesEndRef} />
         </motion.section>
       </motion.div>
