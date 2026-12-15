@@ -157,3 +157,29 @@ export const generateFlashcards =
 
     return response.data;
   };
+
+export const globalSearch =
+  async (
+    query: string
+  ) => {
+    const token =
+      localStorage.getItem(
+        "token"
+      );
+
+    const response =
+      await api.get(
+        `/documents/search/global`,
+        {
+          params: {
+            query,
+          },
+          headers: {
+            Authorization:
+              `Bearer ${token}`,
+          },
+        }
+      );
+
+    return response.data;
+  };

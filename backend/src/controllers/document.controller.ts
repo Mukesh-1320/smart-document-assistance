@@ -4,7 +4,6 @@ import { extractPdfText } from "../services/pdf.service";
 import fs from "fs";
 import {
   generateEmbedding,
-  generateFlashcards,
   generateSummary as generateGeminiSummary,
   generateKeyPoints,
 } from "../ai/gemini.service";
@@ -16,6 +15,7 @@ import { extractDocxText } from "../utils/extractDocxText";
 import { extractImageText } from "../utils/extractImageText";
 import { extractExcelText } from "../utils/extractExcelText";
 import { extractPptxText } from "../utils/extractPptxText";
+import { decideAction } from "../ai/agent.service";
 
 //Upload document
 export const uploadDocument = async (req: Request, res: Response) => {
@@ -250,7 +250,7 @@ export const askQuestion = async (req: Request, res: Response) => {
       });
     }
 
-    // Load previous conversation history
+    // Previous conversation history
     const previousMessages = await Conversation.find({
       documentId: document._id,
     })
@@ -259,7 +259,7 @@ export const askQuestion = async (req: Request, res: Response) => {
       })
       .limit(10);
 
-    // Build chat context
+    // Build chat history
     const chatHistory = previousMessages
       .map(
         (msg) =>
@@ -268,29 +268,41 @@ AI: ${msg.answer}`,
       )
       .join("\n\n");
 
-    // Generate embedding for the user's question
+    // Generate question embedding
     const questionEmbedding = await generateEmbedding(question);
 
-    // Score each chunk using cosine similarity
+    // Score chunks
     const scoredChunks = (document.chunks || []).map((chunk) => ({
       text: chunk.text,
       score: cosineSimilarity(questionEmbedding, chunk.embedding),
     }));
 
-    // Get the top 3 most relevant chunks
+    // Get top relevant chunks
     const relevantChunks = scoredChunks
       .sort((a, b) => b.score - a.score)
       .slice(0, 3)
       .map((chunk) => chunk.text);
 
-    // Build context for Gemini
+    // Build RAG context
     const context =
       relevantChunks.length > 0
         ? relevantChunks.join("\n\n")
         : document.extractedText || "";
 
-    // Ask Gemini using retrieved context
-    const answer = await askDocumentQuestion(context, question, chatHistory);
+    // Agent decides action
+    const action = await decideAction(question);
+
+    console.log("Selected Action:", action);
+
+    let answer = "";
+
+    if (action === "summary") {
+      answer = await generateGeminiSummary(document.extractedText || "");
+    } else if (action === "key_points") {
+      answer = await generateKeyPoints(document.extractedText || "");
+    } else {
+      answer = await askDocumentQuestion(context, question, chatHistory);
+    }
 
     // Save conversation
     await Conversation.create({
@@ -303,6 +315,7 @@ AI: ${msg.answer}`,
     return res.status(200).json({
       success: true,
       answer,
+      action,
     });
   } catch (error: any) {
     console.error(error);
@@ -371,6 +384,45 @@ export const getKeyPoints = async (req: Request, res: Response) => {
     return res.status(500).json({
       success: false,
       message: "Failed to generate key points",
+    });
+  }
+};
+
+//Global search
+export const globalSearch = async (req: Request, res: Response) => {
+  try {
+    const query =
+      typeof req.query.query === "string" ? req.query.query.trim() : "";
+    const userId = (req as any).user.id;
+
+    if (!query) {
+      return res.status(400).json({
+        success: false,
+        message: "Search query is required",
+      });
+    }
+
+    // Treat special characters as plain text
+    const safeQuery = query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+    const documents = await Document.find({
+      userId,
+      $or: [
+        { title: { $regex: safeQuery, $options: "i" } },
+        { extractedText: { $regex: safeQuery, $options: "i" } },
+      ],
+    });
+
+    return res.json({
+      success: true,
+      documents,
+    });
+  } catch (error) {
+    console.error(error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Search failed",
     });
   }
 };

@@ -9,6 +9,7 @@ import {
   getDocumentById,
   getDocuments,
   getKeyPoints,
+  globalSearch,
   uploadDocument,
 } from "../controllers/document.controller";
 import { protect } from "../middleware/auth.middleware";
@@ -35,6 +36,7 @@ router.get("/test-embedding", async (req, res) => {
     });
   }
 });
+router.get("/search/global", protect, globalSearch);
 router.get("/", protect, getDocuments);
 router.get("/:id", protect, getDocumentById);
 router.delete("/:id", protect, deleteDocument);

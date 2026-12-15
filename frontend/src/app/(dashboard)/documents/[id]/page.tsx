@@ -11,10 +11,8 @@ import {
 import {
   getDocumentById,
   downloadDocument,
-  generateSummary,
   askQuestion,
   getChatHistory,
-  generateKeyPoints,
 } from "@/services/document.service";
 
 interface DocumentDetail {
@@ -120,10 +118,6 @@ export default function DocumentDetailsPage() {
   const [downloading, setDownloading] = useState(false);
   const [copied, setCopied] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
-  const [summary, setSummary] = useState("");
-  const [generatingSummary, setGeneratingSummary] = useState(false);
-  const [keyPoints, setKeyPoints] = useState("");
-  const [generatingKeyPoints, setGeneratingKeyPoints] = useState(false);
   const [question, setQuestion] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [asking, setAsking] = useState(false);
@@ -142,8 +136,6 @@ export default function DocumentDetailsPage() {
       try {
         const data = await getDocumentById(params.id as string);
         setDoc(data.document || null);
-        setSummary(data.document?.summary || "");
-        setKeyPoints(data.document?.keyPoints || "");
 
         const chatData = await getChatHistory(params.id as string);
         setMessages(
@@ -202,38 +194,6 @@ export default function DocumentDetailsPage() {
       showToast("error", "Download failed");
     } finally {
       setDownloading(false);
-    }
-  };
-
-  const handleGenerateSummary = async () => {
-    if (!doc) return;
-
-    try {
-      setGeneratingSummary(true);
-      const data = await generateSummary(doc._id);
-      setSummary(data.summary);
-      showToast("success", "Summary generated successfully");
-    } catch (error) {
-      console.warn("Summary failed:", error);
-      showToast("error", "Summary generation failed");
-    } finally {
-      setGeneratingSummary(false);
-    }
-  };
-
-  const handleGenerateKeyPoints = async () => {
-    if (!doc) return;
-
-    try {
-      setGeneratingKeyPoints(true);
-      const data = await generateKeyPoints(doc._id);
-      setKeyPoints(data.keyPoints);
-      showToast("success", "Key points generated");
-    } catch (error) {
-      console.error(error);
-      showToast("error", "Failed to generate key points");
-    } finally {
-      setGeneratingKeyPoints(false);
     }
   };
 
@@ -393,60 +353,28 @@ export default function DocumentDetailsPage() {
           </div>
         </motion.section>
 
-        {/* AI Summary */}
-        <motion.section variants={itemVariants} className="rounded-3xl bg-white p-6 border border-slate-200">
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-            <div>
-              <h2 className="text-xl font-bold flex items-center gap-2">
-                <Sparkles className="w-5 h-5 text-blue-600" />
-                AI Summary
-              </h2>
-              <p className="text-sm text-slate-500 mt-1">Generate a concise overview of this document</p>
-            </div>
-            <button
-              onClick={handleGenerateSummary}
-              disabled={generatingSummary}
-              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-60"
-            >
-              {generatingSummary ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-              {generatingSummary ? "Generating..." : "Generate Summary"}
-            </button>
-          </div>
-
-          {summary && (
-            <div className="mt-6 rounded-2xl bg-blue-50 border border-blue-100 p-5">
-              <p className="text-slate-700 leading-relaxed whitespace-pre-wrap">{formatMessage(summary)}</p>
-            </div>
-          )}
-        </motion.section>
-
-        {/* Key Points */}
-        <motion.section variants={itemVariants} className="rounded-3xl bg-white p-6 border border-slate-200">
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-            <div>
-              <h2 className="text-xl font-bold">Key Points</h2>
-              <p className="text-sm text-slate-500 mt-1">Extract the most important information.</p>
-            </div>
-            <button
-              onClick={handleGenerateKeyPoints}
-              disabled={generatingKeyPoints}
-              className="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-xl disabled:opacity-60"
-            >
-              {generatingKeyPoints ? "Generating..." : "Generate Key Points"}
-            </button>
-          </div>
-
-          {keyPoints && (
-            <div className="mt-5 p-5 rounded-2xl bg-indigo-50 border border-indigo-100">
-              <KeyPoints text={keyPoints} />
-            </div>
-          )}
-        </motion.section>
 
         {/* Ask Question */}
         <motion.section variants={itemVariants} className="rounded-3xl bg-white p-6 border border-slate-200">
           <h2 className="text-xl font-bold mb-4">Ask About This Document</h2>
-
+          
+          <div className="mb-4 flex flex-wrap gap-2">
+  {[
+    "Summarize this document",
+    "Give me key points",
+    "What are the important details?",
+    "Explain this document",
+    "What should I know about this file?",
+  ].map((prompt) => (
+    <button
+      key={prompt}
+      onClick={() => setQuestion(prompt)}
+      className="px-3 py-2 rounded-xl bg-blue-50 text-blue-700 hover:bg-blue-100 text-sm font-medium transition-colors"
+    >
+      {prompt}
+    </button>
+  ))}
+</div>
           <div className="flex gap-3">
             <input
               type="text"

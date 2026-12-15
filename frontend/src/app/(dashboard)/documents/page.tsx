@@ -26,6 +26,7 @@ import {
   uploadDocument,
   deleteDocument,
   downloadDocument,
+  globalSearch,
 } from "@/services/document.service";
 
 interface DocumentItem {
@@ -43,7 +44,15 @@ interface ToastState {
 }
 
 const EASE_SMOOTH: [number, number, number, number] = [0.22, 1, 0.36, 1];
-const ALLOWED_EXTENSIONS = ["pdf", "docx", "xlsx", "pptx", "png", "jpg", "jpeg"];
+const ALLOWED_EXTENSIONS = [
+  "pdf",
+  "docx",
+  "xlsx",
+  "pptx",
+  "png",
+  "jpg",
+  "jpeg",
+];
 
 const containerVariants: Variants = {
   hidden: { opacity: 0 },
@@ -141,6 +150,7 @@ export default function DocumentsPage() {
   const [deleteTarget, setDeleteTarget] = useState<DocumentItem | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [searchLoading, setSearchLoading] = useState(false);
 
   const showToast = (type: "success" | "error", message: string) => {
     const id = Date.now();
@@ -259,10 +269,28 @@ export default function DocumentsPage() {
     }
   };
 
-  const filteredDocuments = documents.filter((doc) =>
-    (doc.title || "").toLowerCase().includes(searchTerm.toLowerCase()),
-  );
+  const handleGlobalSearch = async (value: string) => {
+    setSearchTerm(value);
 
+    if (!value.trim()) {
+      fetchDocuments();
+      return;
+    }
+
+    try {
+      setSearchLoading(true);
+
+      const data = await globalSearch(value);
+
+      setDocuments(data.documents || []);
+    } catch (error) {
+      console.error(error);
+    } finally {
+      setSearchLoading(false);
+    }
+  };
+
+  const filteredDocuments = documents;
   if (loading) return <DocumentsSkeleton />;
 
   return (
@@ -526,12 +554,15 @@ export default function DocumentsPage() {
               type="text"
               placeholder="Search documents by title..."
               value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
+              onChange={(e) =>  handleGlobalSearch(e.target.value)}
               className="w-full pl-11 pr-10 py-3 rounded-2xl bg-white/90 border border-slate-200/80 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-blue-400 focus:ring-4 focus:ring-blue-500/10 transition-all"
             />
             {searchTerm && (
               <button
-                onClick={() => setSearchTerm("")}
+                  onClick={() => {
+                  setSearchTerm("");
+                  fetchDocuments();
+                  }}
                 aria-label="Clear search"
                 className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
               >
