@@ -111,15 +111,38 @@ export const generateKeyPoints =
     documentText: string
   ) => {
     return generateText(`
-You are an AI document assistant.
-
-Extract the 10 most important key points from the document.
+Analyze the document and extract the most important information.
 
 Rules:
-- Use concise bullet points.
-- Focus on the most important information.
-- Do not repeat information.
-- Make the points easy to read.
+- Return concise bullet points.
+- Group related ideas together.
+- Focus on facts, insights, and important concepts.
+- Do NOT start with "Here are the key points".
+- Do NOT number the points unless necessary.
+- Keep the response professional.
+
+DOCUMENT:
+
+${documentText}
+`);
+  };
+
+
+//Explain document
+export const explainDocument =
+  async (
+    documentText: string
+  ) => {
+    return generateText(`
+Explain this document in simple language.
+
+Include:
+- Main purpose
+- Important topics
+- Key concepts
+- Practical meaning
+
+Keep the explanation conversational and easy to understand.
 
 DOCUMENT:
 

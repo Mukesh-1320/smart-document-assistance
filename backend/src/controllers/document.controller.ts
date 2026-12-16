@@ -3,6 +3,7 @@ import Document from "../models/Document";
 import { extractPdfText } from "../services/pdf.service";
 import fs from "fs";
 import {
+  explainDocument,
   generateEmbedding,
   generateSummary as generateGeminiSummary,
   generateKeyPoints,
@@ -16,6 +17,8 @@ import { extractImageText } from "../utils/extractImageText";
 import { extractExcelText } from "../utils/extractExcelText";
 import { extractPptxText } from "../utils/extractPptxText";
 import { decideAction } from "../ai/agent.service";
+import { searchDocuments } from "../services/search.service";
+import mongoose from "mongoose";
 
 //Upload document
 export const uploadDocument = async (req: Request, res: Response) => {
@@ -241,6 +244,46 @@ export const askQuestion = async (req: Request, res: Response) => {
   try {
     const { question } = req.body;
 
+    // --------------------------
+    // DIRECT DOCUMENT SEARCH
+    // (No Gemini, No Embeddings)
+    // --------------------------
+
+    const lowerQuestion = question.toLowerCase();
+
+    if (
+      lowerQuestion.includes("find documents") ||
+      lowerQuestion.includes("search documents") ||
+      lowerQuestion.includes("documents mentioning") ||
+      lowerQuestion.includes("which documents")
+    ) {
+      const searchTerm = question
+        .replace(/find documents mentioning/i, "")
+        .replace(/find documents about/i, "")
+        .replace(/search documents for/i, "")
+        .replace(/which documents mention/i, "")
+        .trim();
+
+      const results = await searchDocuments(searchTerm, (req as any).user.id);
+
+      const answer =
+        results.length > 0
+          ? `Found ${results.length} document(s):
+
+${results.map((doc) => `• ${doc.title}`).join("\n")}`
+          : "No matching documents found.";
+
+      return res.status(200).json({
+        success: true,
+        answer,
+        action: "global_search",
+      });
+    }
+
+    // --------------------------
+    // DOCUMENT
+    // --------------------------
+
     const document = await Document.findById(req.params.id);
 
     if (!document) {
@@ -250,7 +293,10 @@ export const askQuestion = async (req: Request, res: Response) => {
       });
     }
 
-    // Previous conversation history
+    // --------------------------
+    // CHAT HISTORY
+    // --------------------------
+
     const previousMessages = await Conversation.find({
       documentId: document._id,
     })
@@ -259,7 +305,6 @@ export const askQuestion = async (req: Request, res: Response) => {
       })
       .limit(10);
 
-    // Build chat history
     const chatHistory = previousMessages
       .map(
         (msg) =>
@@ -268,43 +313,90 @@ AI: ${msg.answer}`,
       )
       .join("\n\n");
 
-    // Generate question embedding
+    // --------------------------
+    // EMBEDDING SEARCH
+    // --------------------------
+
     const questionEmbedding = await generateEmbedding(question);
 
-    // Score chunks
     const scoredChunks = (document.chunks || []).map((chunk) => ({
       text: chunk.text,
       score: cosineSimilarity(questionEmbedding, chunk.embedding),
     }));
 
-    // Get top relevant chunks
     const relevantChunks = scoredChunks
       .sort((a, b) => b.score - a.score)
       .slice(0, 3)
       .map((chunk) => chunk.text);
 
-    // Build RAG context
+      const sourceChunks =
+  relevantChunks;
+
     const context =
       relevantChunks.length > 0
         ? relevantChunks.join("\n\n")
         : document.extractedText || "";
 
-    // Agent decides action
+    // --------------------------
+    // AGENT ROUTING
+    // --------------------------
+
     const action = await decideAction(question);
 
     console.log("Selected Action:", action);
 
     let answer = "";
 
-    if (action === "summary") {
-      answer = await generateGeminiSummary(document.extractedText || "");
-    } else if (action === "key_points") {
-      answer = await generateKeyPoints(document.extractedText || "");
-    } else {
-      answer = await askDocumentQuestion(context, question, chatHistory);
-    }
+   if (action === "summary") {
+  answer =
+    await generateGeminiSummary(
+      document.extractedText || ""
+    );
+}
+else if (action === "key_points") {
+  answer =
+    await generateKeyPoints(
+      document.extractedText || ""
+    );
+}
+else if (action === "explain_document") {
+  answer =
+    await explainDocument(
+      document.extractedText || ""
+    );
+}
+else {
+  answer =
+    await askDocumentQuestion(
+      context,
+      question,
+      chatHistory
+    );
+}
 
-    // Save conversation
+if (
+  action === "rag_chat" &&
+  sourceChunks.length > 0
+) {
+  answer = `${answer}
+
+Sources:
+
+${sourceChunks
+  .map(
+    (chunk, index) =>
+      `${index + 1}. ${chunk.slice(
+        0,
+        150
+      )}...`
+  )
+  .join("\n\n")}`;
+}
+
+    // --------------------------
+    // SAVE CHAT
+    // --------------------------
+
     await Conversation.create({
       userId: (req as any).user.id,
       documentId: document._id,
@@ -393,6 +485,7 @@ export const globalSearch = async (req: Request, res: Response) => {
   try {
     const query =
       typeof req.query.query === "string" ? req.query.query.trim() : "";
+
     const userId = (req as any).user.id;
 
     if (!query) {
@@ -402,16 +495,7 @@ export const globalSearch = async (req: Request, res: Response) => {
       });
     }
 
-    // Treat special characters as plain text
-    const safeQuery = query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
-    const documents = await Document.find({
-      userId,
-      $or: [
-        { title: { $regex: safeQuery, $options: "i" } },
-        { extractedText: { $regex: safeQuery, $options: "i" } },
-      ],
-    });
+    const documents = await searchDocuments(query, userId);
 
     return res.json({
       success: true,
