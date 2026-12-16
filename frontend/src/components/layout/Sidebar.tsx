@@ -9,6 +9,7 @@ import {
   LogOut,
   Layers,
   ChevronRight,
+  MessageSquare,
 } from "lucide-react";
 
 export interface User {
@@ -27,6 +28,11 @@ const navItems = [
     href: "/documents",
     icon: FileText,
   },
+  {
+  label: "Feedback",
+  href: "/feedback",
+  icon: MessageSquare,
+},
 ];
 
 interface SidebarProps {

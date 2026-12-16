@@ -2,6 +2,8 @@ import express from "express";
 import cors from "cors";
 import authRoutes from "./routes/auth.routes";
 import documentRoutes from "./routes/document.routes";
+import feedbackRoutes
+  from "./routes/feedback.routes";
 import { generateSummary } from "./ai/gemini.service";
 
 const app = express();
@@ -11,8 +13,15 @@ app.use(express.json());
 
 //Auth Routes
 app.use("/api/auth", authRoutes)
+
 //document Routes
 app.use("/api/documents", documentRoutes);
+
+//feedback routes
+app.use(
+  "/api/feedback",
+  feedbackRoutes
+);
 
 app.get("/", (req, res) => {
   res.send("Smart Document Assistance API Running");
