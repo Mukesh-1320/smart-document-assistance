@@ -1,11 +1,19 @@
 import { Router } from "express";
-import { getProfile, login, register } from "../controllers/auth.controller";
+import {
+  getCurrentUser,
+  getProfile,
+  login,
+  logout,
+  register,
+} from "../controllers/auth.controller";
 import { protect } from "../middleware/auth.middleware";
 
 const router = Router();
 
 router.post("/register", register);
 router.post("/login", login);
+router.post("/logout", logout); // no `protect`, so an expired session can still log out
 router.get("/profile", protect, getProfile);
+router.get("/me", protect, getCurrentUser);
 
 export default router;

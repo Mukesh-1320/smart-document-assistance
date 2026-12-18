@@ -25,6 +25,7 @@ import {
 import { getDocuments } from "@/services/document.service";
 import DocumentsChart from "@/components/dashboard/DocumentsChart";
 import FileTypeChart from "@/components/dashboard/FileTypeChart";
+import api from "@/lib/axios";
 
 interface DocumentItem {
   _id: string;
@@ -104,31 +105,39 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [hoveredDocId, setHoveredDocId] = useState<string | null>(null);
 
-  useEffect(() => {
+ useEffect(() => {
+  let active = true;
+
+  const fetchData = async () => {
     try {
-      const storedUser = localStorage.getItem("user");
-      if (storedUser) setUser(JSON.parse(storedUser));
-    } catch {
-      setUser(null);
+      // Load user and documents in parallel (cookie is sent automatically)
+      const [userRes, docsData] = await Promise.all([
+        api.get("/auth/me"),
+        getDocuments(),
+      ]);
+
+      if (!active) return;
+
+      setUser(userRes.data.user ?? null);
+      setDocuments(docsData.documents || []);
+    } catch (error) {
+      if (!active) return;
+      console.error(error);
+    } finally {
+      if (active) setLoading(false);
     }
+  };
 
-    const fetchData = async () => {
-      try {
-        const data = await getDocuments();
-        setDocuments(data.documents || []);
-      } catch (error) {
-        console.error(error);
-      } finally {
-        setLoading(false);
-      }
-    };
+  fetchData();
 
-    fetchData();
-  }, []);
+  return () => {
+    active = false;
+  };
+}, []);
 
-  if (loading) {
-    return <DashboardSkeleton />;
-  }
+if (loading) {
+  return <DashboardSkeleton />;
+}
 
   const todayFormatted = new Date().toLocaleDateString("en-US", {
     weekday: "long",

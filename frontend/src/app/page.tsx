@@ -6,6 +6,7 @@ import { Instrument_Sans } from "next/font/google";
 import { useEffect, useState, type PointerEvent } from "react";
 import { motion, MotionConfig } from "framer-motion";
 import { FileText } from "lucide-react";
+import api from "@/lib/axios";
 
 const font = Instrument_Sans({ subsets: ["latin"] });
 
@@ -203,11 +204,26 @@ function FeatureCards() {
 }
 
 export default function HomePage() {
-  const router = useRouter();
+ const router = useRouter();
 
-  useEffect(() => {
-    if (localStorage.getItem("token")) router.push("/dashboard");
-  }, [router]);
+useEffect(() => {
+  let active = true;
+
+  api
+    .get("/auth/me")
+    .then((res) => {
+      if (!active) return;
+      const role = res.data.user?.role;
+      router.replace(role === "admin" ? "/admin/feedback" : "/dashboard");
+    })
+    .catch(() => {
+      // Not logged in (401): stay on the landing page
+    });
+
+  return () => {
+    active = false;
+  };
+}, [router]);
 
   return (
     <main className={`${font.className} min-h-screen bg-white text-neutral-900`}>

@@ -1,30 +1,65 @@
 import { Request, Response, NextFunction } from "express";
-import jwt from "jsonwebtoken";
+import jwt, { JwtPayload } from "jsonwebtoken";
 
-export const protect = (req: Request, res: Response, next: NextFunction) => {
+interface AuthPayload extends JwtPayload {
+  id: string;
+}
+
+export const protect = (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): void => {
   try {
-    const authHeader = req.headers.authorization;
+    // 1. Read JWT from the HttpOnly cookie only
+    const token = req.cookies?.smartdocs_token;
 
-    if (!authHeader) {
-      return res.status(401).json({
+    if (!token || typeof token !== "string") {
+      res.status(401).json({
         success: false,
-        message: "No token provided",
+        message: "Authentication required",
       });
+      return;
     }
 
-    const token = authHeader.split(" ")[1];
+    // 2. Verify JWT secret exists
+    const secret = process.env.JWT_SECRET;
 
-    const decoded = jwt.verify(token, process.env.JWT_SECRET as string);
+    if (!secret) {
+      console.error("JWT_SECRET is missing");
 
-    (req as any).user = decoded;
+      res.status(500).json({
+        success: false,
+        message: "Authentication configuration error",
+      });
+      return;
+    }
 
+    // 3. Verify JWT
+    const decoded = jwt.verify(token, secret, {
+      algorithms: ["HS256"],
+    });
+
+    // 4. Validate JWT payload
+    if (typeof decoded === "string" || typeof decoded.id !== "string") {
+      res.status(401).json({
+        success: false,
+        message: "Invalid authentication token",
+      });
+      return;
+    }
+
+    // 5. Attach authenticated identity
+    (req as Request & { user?: AuthPayload }).user = decoded as AuthPayload;
+
+    // 6. Continue to protected route
     next();
   } catch (error) {
-    console.error("JWT Error:", error);
-    console.log("Authorization Header:", req.headers.authorization);
-    return res.status(401).json({
+    console.error("Authentication failed:", error);
+
+    res.status(401).json({
       success: false,
-      message: "Invalid token",
+      message: "Invalid or expired authentication token",
     });
   }
 };

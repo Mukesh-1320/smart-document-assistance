@@ -11,6 +11,7 @@ import {
   MessageSquare, ShieldCheck, type LucideIcon,
 } from "lucide-react";
 import { loginUser } from "@/services/auth.service";
+import api from "@/lib/axios";
 
 const font = Instrument_Sans({ subsets: ["latin"] });
 
@@ -61,24 +62,42 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const { register, handleSubmit, formState: { errors } } = useForm<LoginFormData>();
 
-  const onSubmit = async (data: LoginFormData) => {
-    try {
-      setLoading(true);
-      setServerError("");
+const onSubmit = async (data: LoginFormData) => {
+  try {
+    setLoading(true);
+    setServerError("");
 
-      const response = await loginUser(data);
-      localStorage.setItem("token", response.token);
-      localStorage.setItem("user", JSON.stringify(response.user));
+    // Step 1: Login. The backend sets the httpOnly cookie.
+    await loginUser(data);
 
-      setSuccess(true);
-      setTimeout(() => router.push("/dashboard"), 800);
-    } catch (error: any) {
-      console.warn("Login failed:", error);
-      setServerError(error?.response?.data?.message || "Login failed. Please try again.");
-    } finally {
-      setLoading(false);
+    // Step 2: Get the current user. The cookie is sent automatically.
+    const userResponse = await api.get("/auth/me");
+    const role = userResponse.data.user?.role;
+
+    // Step 3: Allow only recognized roles
+    if (role !== "admin" && role !== "user") {
+      throw new Error("Unable to verify account role");
     }
-  };
+
+    // Step 4: Redirect according to role
+    setSuccess(true);
+    const redirectPath = role === "admin" ? "/admin/feedback" : "/dashboard";
+
+    setTimeout(() => {
+      router.replace(redirectPath);
+    }, 800);
+  } catch (error: any) {
+    console.warn("Login failed:", error);
+    setSuccess(false);
+    setServerError(
+      error?.response?.data?.message ||
+        error?.message ||
+        "Login failed. Please try again."
+    );
+  } finally {
+    setLoading(false);
+  }
+};
 
   return (
     <MotionConfig reducedMotion="user">

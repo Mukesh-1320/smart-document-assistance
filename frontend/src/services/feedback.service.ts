@@ -5,41 +5,19 @@ export const submitFeedback = async (feedbackData: {
   category: string;
   message: string;
 }) => {
-  const token = localStorage.getItem("token");
-
-  const response = await api.post("/feedback", feedbackData, {
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-  });
+  const response = await api.post("/feedback", feedbackData);
 
   return response.data;
 };
 
 export const getAllFeedback = async () => {
-  const token = localStorage.getItem("token");
-
-  const response = await api.get("/feedback/all", {
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-  });
+  const response = await api.get("/feedback/all");
 
   return response.data;
 };
 
 export const updateFeedbackStatus = async (id: string, status: string) => {
-  const token = localStorage.getItem("token");
-
-  const response = await api.patch(
-    `/feedback/${id}/status`,
-    { status },
-    {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    },
-  );
+  const response = await api.patch(`/feedback/${id}/status`, { status });
 
   return response.data;
 };
