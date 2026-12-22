@@ -36,6 +36,8 @@ interface DocumentItem {
 
 interface User {
   name?: string;
+  email?: string;
+  avatar?: string;
 }
 
 const EASE_SMOOTH: [number, number, number, number] = [0.22, 1, 0.36, 1];

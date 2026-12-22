@@ -1,5 +1,24 @@
-node_modules
+# Dependencies
+node_modules/
+
+# Environment variables and secrets
 .env
-.next
-dist
-uploads
+.env.*
+!.env.example
+
+# Next.js build output
+.next/
+out/
+
+# Backend TypeScript build output
+dist/
+
+# Uploaded documents
+uploads/
+
+# Local editor settings
+.vscode/
+
+# Logs
+*.log
+npm-debug.log*

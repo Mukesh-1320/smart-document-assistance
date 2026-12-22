@@ -15,6 +15,7 @@ import {
 export interface User {
   name?: string;
   email?: string;
+  avatar?: string;
 }
 
 const navItems = [
@@ -29,10 +30,10 @@ const navItems = [
     icon: FileText,
   },
   {
-  label: "Feedback",
-  href: "/feedback",
-  icon: MessageSquare,
-},
+    label: "Feedback",
+    href: "/feedback",
+    icon: MessageSquare,
+  },
 ];
 
 interface SidebarProps {
@@ -160,8 +161,25 @@ export default function Sidebar({ user, onLogout, onNavigate }: SidebarProps) {
       <div className="pt-4 border-t border-slate-100 space-y-2.5">
         {user?.name && (
           <div className="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-slate-50/90 border border-slate-200/60">
-            <div className="w-9 h-9 rounded-full bg-linear-to-br from-blue-600 to-indigo-600 text-white text-xs font-semibold flex items-center justify-center shadow-sm shrink-0">
-              {userInitials}
+            <div className="w-9 h-9 rounded-full bg-linear-to-br from-blue-600 to-indigo-600 text-white text-xs font-semibold flex items-center justify-center shadow-sm shrink-0 overflow-hidden">
+              {user.avatar ? (
+                <img
+                  src={user.avatar}
+                  alt={`${user.name || "User"} profile`}
+                  className="w-full h-full object-cover"
+                  referrerPolicy="no-referrer"
+                  onError={(e) => {
+                    e.currentTarget.style.display = "none";
+                    e.currentTarget.parentElement
+                      ?.querySelector("[data-user-initials]")
+                      ?.classList.remove("hidden");
+                  }}
+                />
+              ) : null}
+
+              <span data-user-initials className={user.avatar ? "hidden" : ""}>
+                {userInitials}
+              </span>
             </div>
             <div className="min-w-0">
               <p className="text-sm font-semibold text-slate-800 truncate">

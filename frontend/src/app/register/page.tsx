@@ -11,6 +11,7 @@ import {
   MessageSquare, Sparkles, UploadCloud, User, type LucideIcon,
 } from "lucide-react";
 import { registerUser } from "@/services/auth.service";
+import GoogleSignInButton from "@/components/GoogleSignInButton";
 
 const font = Instrument_Sans({ subsets: ["latin"] });
 
@@ -229,6 +230,34 @@ export default function RegisterPage() {
                 {loading ? "Creating account…" : success ? "Account created" : "Create account"}
               </motion.button>
             </motion.form>
+
+            {/* Divider */}
+            <motion.div
+              variants={item}
+              role="separator"
+              aria-label="or sign up with"
+              className="my-6 flex items-center gap-4"
+            >
+              <div className="h-px flex-1 bg-neutral-200" />
+              <span className="text-sm text-neutral-500">or sign up with</span>
+              <div className="h-px flex-1 bg-neutral-200" />
+            </motion.div>
+
+            {/* Google sign up */}
+            <motion.div
+              variants={item}
+              whileHover={{ y: -2 }}
+              transition={{ type: "spring", stiffness: 300, damping: 20 }}
+              className="group relative flex justify-center overflow-hidden rounded-full border border-neutral-200 bg-white px-4 py-3 transition-[border-color,box-shadow] duration-300 hover:border-violet-300 hover:shadow-lg hover:shadow-violet-600/10"
+            >
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 -left-1/3 w-1/4 -skew-x-12 bg-violet-100/70 transition-all duration-1000 group-hover:left-[120%] motion-reduce:hidden"
+              />
+              <div className="relative">
+                <GoogleSignInButton />
+              </div>
+            </motion.div>
 
             <p role="status" className="mt-4 text-center text-sm text-green-700">
               {success && "Taking you to login…"}

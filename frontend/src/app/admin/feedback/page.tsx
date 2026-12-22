@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { LogOut } from "lucide-react";
+import { logoutUser } from "@/services/auth.service";
 import { AnimatePresence, motion, type Variants } from "framer-motion";
 import {
   AlertCircle, Bug, CheckCircle2, Eye, Inbox, Lightbulb, Loader2,
@@ -78,6 +81,8 @@ export default function FeedbackAdminPage() {
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [searchTerm, setSearchTerm] = useState("");
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const router = useRouter();
+  const [loggingOut, setLoggingOut] = useState(false);
 
   useEffect(() => {
     const load = async () => {
@@ -109,6 +114,27 @@ export default function FeedbackAdminPage() {
       setUpdatingId(null);
     }
   };
+
+  const handleLogout = async () => {
+  if (loggingOut) return;
+
+  try {
+    setLoggingOut(true);
+
+    await logoutUser();
+
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+
+    router.replace("/login");
+    router.refresh();
+  } catch (error) {
+    console.error("Logout failed:", error);
+    alert("Unable to log out. Please try again.");
+  } finally {
+    setLoggingOut(false);
+  }
+};
 
   const stats = useMemo(() => {
     const total = feedback.length;
@@ -172,41 +198,88 @@ export default function FeedbackAdminPage() {
         animate="visible"
         className="w-full space-y-6 px-5 py-6 sm:px-7 lg:px-9 lg:py-8"
       >
-        {/* Header */}
-        <motion.section
-          variants={item}
-          className="relative overflow-hidden rounded-3xl border border-white bg-white/85 px-6 py-7 shadow-[0_8px_30px_rgb(15,23,42,0.04)] backdrop-blur-xl sm:px-8"
-        >
-          <motion.div
-            aria-hidden="true"
-            animate={{ x: [0, 22, 0], y: [0, -14, 0] }}
-            transition={{ duration: 11, repeat: Infinity, ease: "easeInOut" }}
-            className="pointer-events-none absolute -right-12 -top-20 h-72 w-72 rounded-full bg-linear-to-br from-blue-200/55 via-indigo-200/35 to-transparent blur-3xl"
-          />
-          <div className="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-                Feedback{" "}
-                <span className="bg-linear-to-r from-blue-700 via-indigo-600 to-sky-600 bg-clip-text text-transparent">
-                  Dashboard
-                </span>
-              </h1>
-              <p className="mt-1.5 text-sm text-slate-500 sm:text-[15px]">
-                See what users are saying and track what you have handled.
-              </p>
-            </div>
-            <div className="flex items-center gap-4 rounded-2xl border border-slate-200/70 bg-slate-50/90 px-5 py-3">
-              <div>
-                <p className="text-xs font-semibold text-slate-400">Average rating</p>
-                <p className="text-3xl font-bold tabular-nums">{stats.average.toFixed(1)}</p>
-              </div>
-              <div className="space-y-1">
-                <Stars rating={Math.round(stats.average)} />
-                <p className="text-xs text-slate-500">from {stats.total} reviews</p>
-              </div>
-            </div>
-          </div>
-        </motion.section>
+       {/* Header */}
+<motion.section
+  variants={item}
+  className="relative overflow-hidden rounded-3xl border border-white bg-white/85 px-6 py-7 shadow-[0_8px_30px_rgb(15,23,42,0.04)] backdrop-blur-xl sm:px-8"
+>
+  {/* Animated Background */}
+  <motion.div
+    aria-hidden="true"
+    animate={{ x: [0, 22, 0], y: [0, -14, 0] }}
+    transition={{
+      duration: 11,
+      repeat: Infinity,
+      ease: "easeInOut",
+    }}
+    className="pointer-events-none absolute -right-12 -top-20 h-72 w-72 rounded-full bg-linear-to-br from-blue-200/55 via-indigo-200/35 to-transparent blur-3xl"
+  />
+
+  <div className="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+
+    {/* Dashboard Title */}
+    <div>
+      <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
+        Feedback{" "}
+        <span className="bg-linear-to-r from-blue-700 via-indigo-600 to-sky-600 bg-clip-text text-transparent">
+          Dashboard
+        </span>
+      </h1>
+
+      <p className="mt-1.5 text-sm text-slate-500 sm:text-[15px]">
+        See what users are saying and track what you have handled.
+      </p>
+    </div>
+
+    {/* Right Side: Rating + Logout */}
+    <div className="flex flex-wrap items-center gap-3">
+
+      {/* Average Rating Card */}
+      <div className="flex items-center gap-4 rounded-2xl border border-slate-200/70 bg-slate-50/90 px-5 py-3">
+        <div>
+          <p className="text-xs font-semibold text-slate-400">
+            Average rating
+          </p>
+
+          <p className="text-3xl font-bold tabular-nums">
+            {stats.average.toFixed(1)}
+          </p>
+        </div>
+
+        <div className="space-y-1">
+          <Stars rating={Math.round(stats.average)} />
+
+          <p className="text-xs text-slate-500">
+            from {stats.total} reviews
+          </p>
+        </div>
+      </div>
+
+      {/* Logout Button */}
+      <motion.button
+        type="button"
+        onClick={handleLogout}
+        disabled={loggingOut}
+        whileHover={{ scale: 1.04 }}
+        whileTap={{ scale: 0.96 }}
+        className="
+          inline-flex items-center justify-center gap-2
+          rounded-2xl border border-red-200
+          bg-red-50 px-5 py-3
+          text-sm font-semibold text-red-600
+          shadow-sm transition-colors
+          hover:border-red-300 hover:bg-red-100
+          disabled:cursor-not-allowed disabled:opacity-50
+        "
+      >
+        <LogOut size={18} />
+
+        {loggingOut ? "Logging out..." : "Log out"}
+      </motion.button>
+
+    </div>
+  </div>
+</motion.section>
 
         {/* Stats and rating breakdown */}
         <section className="grid gap-5 xl:grid-cols-[1.6fr_1fr]">

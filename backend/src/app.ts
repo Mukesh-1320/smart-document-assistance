@@ -1,6 +1,7 @@
 import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
+import { csrfProtection } from "./middleware/csrf.middleware";
 import authRoutes from "./routes/auth.routes";
 import documentRoutes from "./routes/document.routes";
 import feedbackRoutes
@@ -17,7 +18,9 @@ app.use(
   })
 );
 app.use(cookieParser());
+app.use("/api", csrfProtection);
 app.use(express.json());
+
 
 //Auth Routes
 app.use("/api/auth", authRoutes)

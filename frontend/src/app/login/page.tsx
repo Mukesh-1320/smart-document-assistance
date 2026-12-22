@@ -11,7 +11,10 @@ import {
   MessageSquare, ShieldCheck, type LucideIcon,
 } from "lucide-react";
 import { loginUser } from "@/services/auth.service";
+import GoogleSignInButton from "@/components/GoogleSignInButton";
 import api from "@/lib/axios";
+
+
 
 const font = Instrument_Sans({ subsets: ["latin"] });
 
@@ -153,6 +156,18 @@ const onSubmit = async (data: LoginFormData) => {
               Don’t have an account?{" "}
               <Link href="/register" className="font-semibold text-violet-700 hover:underline">Register</Link>
             </p>
+
+            <div className="my-6 flex items-center gap-4">
+  <div className="h-px flex-1 bg-slate-200" />
+
+  <span className="text-sm text-slate-400">
+    OR
+  </span>
+
+  <div className="h-px flex-1 bg-slate-200" />
+</div>
+
+<GoogleSignInButton />
           </motion.div>
         </section>
 
@@ -195,7 +210,9 @@ const onSubmit = async (data: LoginFormData) => {
             ))}
           </motion.ul>
         </aside>
+        
       </main>
+      
     </MotionConfig>
   );
 }

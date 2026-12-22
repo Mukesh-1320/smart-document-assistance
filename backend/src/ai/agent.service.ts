@@ -1,24 +1,55 @@
+import type { GoogleGenAI } from "@google/genai" with {
+  "resolution-mode": "import"
+};
 
-import { GoogleGenAI } from "@google/genai";
+// ============================================
+// GEMINI CLIENT INITIALIZATION
+// ============================================
 
-const ai = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY!,
-});
+// Initialize Gemini only when needed
+let client: GoogleGenAI | null = null;
 
-export const decideAction =
-  async (
-    question: string
-  ): Promise<string> => {
-    
-    const model =
-  process.env.GEMINI_MODELS
-    ?.split(",")[0]
-    ?.trim() ||
-  "gemini-3.5-flash-lite";
+const getClient = async (): Promise<GoogleGenAI> => {
+  if (!client) {
+    // Dynamic import for ESM/CommonJS compatibility
+    const { GoogleGenAI } = await import("@google/genai");
 
-const response =
-  await ai.models.generateContent({
+    const apiKey = process.env.GEMINI_API_KEY;
+
+    if (!apiKey) {
+      throw new Error("GEMINI_API_KEY is not configured");
+    }
+
+    client = new GoogleGenAI({
+      apiKey,
+    });
+  }
+
+  return client;
+};
+
+// ============================================
+// AGENTIC RAG ACTION ROUTER
+// ============================================
+
+export const decideAction = async (
+  question: string
+): Promise<string> => {
+
+  // Initialize Gemini client
+  const ai = await getClient();
+
+  // Get the first configured Gemini model
+  const model =
+    process.env.GEMINI_MODELS
+      ?.split(",")[0]
+      ?.trim() ||
+    "gemini-3.5-flash-lite";
+
+  // Ask Gemini to classify the user request
+  const response = await ai.models.generateContent({
     model,
+
     contents: `
 You are an AI routing agent.
 
@@ -71,12 +102,12 @@ summary
 key_points
 global_search
 rag_chat
-`
+`,
   });
-    return (
-      response.text
-        ?.trim()
-        .toLowerCase() ||
-      "rag_chat"
-    );
-  };
+
+  // Normalize Gemini's response
+  return (
+    response.text?.trim().toLowerCase() ||
+    "rag_chat"
+  );
+};

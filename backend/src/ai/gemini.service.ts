@@ -1,26 +1,55 @@
-import { GoogleGenAI } from "@google/genai";
+import type { GoogleGenAI } from "@google/genai" with {
+  "resolution-mode": "import"
+};
 
-// Models come from .env, e.g. GEMINI_MODELS=gemini-3.5-flash-lite
+// Models come from .env
+// Example: GEMINI_MODELS=gemini-3.5-flash-lite
 const getModels = (): string[] =>
   (process.env.GEMINI_MODELS || "gemini-3.5-flash-lite")
     .split(",")
     .map((m) => m.trim())
     .filter(Boolean);
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+// Sleep helper for retry handling
+const sleep = (ms: number) =>
+  new Promise((resolve) => setTimeout(resolve, ms));
 
-// Created when first used, so .env is already loaded by then
+// ============================================
+// GEMINI CLIENT INITIALIZATION
+// ============================================
+
+// Created only when first used
 let client: GoogleGenAI | null = null;
-const getClient = (): GoogleGenAI => {
+
+const getClient = async (): Promise<GoogleGenAI> => {
   if (!client) {
-    client = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
+    // Dynamic import fixes ESM/CommonJS compatibility
+    const { GoogleGenAI } = await import("@google/genai");
+
+    const apiKey = process.env.GEMINI_API_KEY;
+
+    if (!apiKey) {
+      throw new Error("GEMINI_API_KEY is not configured");
+    }
+
+    client = new GoogleGenAI({
+      apiKey,
+    });
   }
+
   return client;
 };
 
-// Tries each model, and retries when Gemini is busy
-const generateText = async (prompt: string): Promise<string> => {
-  const ai = getClient();
+// ============================================
+// GENERATE TEXT
+// ============================================
+
+// Tries configured models and retries when busy
+const generateText = async (
+  prompt: string
+): Promise<string> => {
+  const ai = await getClient();
+
   let lastError: unknown;
 
   for (const model of getModels()) {
@@ -30,15 +59,21 @@ const generateText = async (prompt: string): Promise<string> => {
           model,
           contents: prompt,
         });
+
         return response.text ?? "";
       } catch (error: any) {
         lastError = error;
 
-        // Model not found or retired: move on to the next model
-        if (error?.status === 404) break;
+        // Model unavailable: try the next model
+        if (error?.status === 404) {
+          break;
+        }
 
-        // Busy (503) or rate limited (429): wait, then try again
-        if (error?.status === 503 || error?.status === 429) {
+        // Retry when busy or rate limited
+        if (
+          error?.status === 503 ||
+          error?.status === 429
+        ) {
           await sleep(1000 * attempt);
           continue;
         }
@@ -51,8 +86,13 @@ const generateText = async (prompt: string): Promise<string> => {
   throw lastError;
 };
 
-// Generate Summary
-export const generateSummary = async (text: string) => {
+// ============================================
+// GENERATE DOCUMENT SUMMARY
+// ============================================
+
+export const generateSummary = async (
+  text: string
+): Promise<string> => {
   return generateText(`
 Summarize the following document in clear concise points:
 
@@ -60,12 +100,15 @@ ${text}
 `);
 };
 
-//Ask a question about a document
+// ============================================
+// ASK QUESTIONS ABOUT A DOCUMENT
+// ============================================
+
 export const askDocumentQuestion = async (
   documentText: string,
   question: string,
-  chatHistory: string,
-) => {
+  chatHistory: string
+): Promise<string> => {
   return generateText(`
 You are an AI document assistant.
 
@@ -88,29 +131,31 @@ Rules:
 `);
 };
 
-//Embedding
-export const generateEmbedding =
-  async (text: string) => {
-    const ai = getClient();
+// ============================================
+// GENERATE EMBEDDINGS
+// ============================================
 
-    const response =
-      await ai.models.embedContent({
-        model: "gemini-embedding-2",
-        contents: text,
-      });
+export const generateEmbedding = async (
+  text: string
+): Promise<number[]> => {
+  const ai = await getClient();
 
-    return (
-      response.embeddings?.[0]?.values ||
-      []
-    );
-  };
+  const response = await ai.models.embedContent({
+    model: "gemini-embedding-2",
+    contents: text,
+  });
 
-//Generate key points
-export const generateKeyPoints =
-  async (
-    documentText: string
-  ) => {
-    return generateText(`
+  return response.embeddings?.[0]?.values || [];
+};
+
+// ============================================
+// GENERATE KEY POINTS
+// ============================================
+
+export const generateKeyPoints = async (
+  documentText: string
+): Promise<string> => {
+  return generateText(`
 Analyze the document and extract the most important information.
 
 Rules:
@@ -125,15 +170,16 @@ DOCUMENT:
 
 ${documentText}
 `);
-  };
+};
 
+// ============================================
+// EXPLAIN DOCUMENT
+// ============================================
 
-//Explain document
-export const explainDocument =
-  async (
-    documentText: string
-  ) => {
-    return generateText(`
+export const explainDocument = async (
+  documentText: string
+): Promise<string> => {
+  return generateText(`
 Explain this document in simple language.
 
 Include:
@@ -148,4 +194,4 @@ DOCUMENT:
 
 ${documentText}
 `);
-  };
+};
