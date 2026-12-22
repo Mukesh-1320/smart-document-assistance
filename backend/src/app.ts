@@ -11,12 +11,10 @@ import { generateSummary } from "./ai/gemini.service";
 
 const app = express();
 
-app.use(
-  cors({
-    origin: "http://localhost:3000",
-    credentials: true,
-  })
-);
+app.use(cors({
+  origin: ["http://localhost:3000", "https://smart-document-assistance.vercel.app"],
+  credentials: true,
+}));
 app.use(cookieParser());
 app.use("/api", csrfProtection);
 app.use(express.json());
