@@ -6,13 +6,16 @@ import { OAuth2Client } from "google-auth-library";
 
 const googleClient = new OAuth2Client();
 
+const isProduction = process.env.NODE_ENV === "production";
+
 // Cookie options shared by login and logout (they must match exactly)
 const cookieOptions = {
   httpOnly: true,
-  secure: process.env.NODE_ENV === "production",
-  sameSite: "lax" as const,
+  secure: isProduction,
+  sameSite: (isProduction ? "none" : "lax") as "none" | "lax",
   path: "/",
 };
+
 
 // Register User
 export const register = async (req: Request, res: Response): Promise<void> => {
