@@ -12,6 +12,7 @@ const SAFE_METHODS = [
 
 const allowedOrigins = new Set([
   "http://localhost:3000",
+  "https://smart-document-assistance.vercel.app",
 ]);
 
 export const csrfProtection = (
