@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { motion, AnimatePresence, type Variants } from "framer-motion";
+import ChatText from "@/components/ChatText";
 import {
   ArrowLeft, FileText, Download, Copy, Check, X, Calendar, Sparkles,
   FileWarning, Loader2, CheckCircle2, AlertCircle,
@@ -362,9 +363,7 @@ export default function DocumentDetailsPage() {
   {[
     "Summarize this document",
     "Give me key points",
-    "What are the important details?",
     "Explain this document",
-    "What should I know about this file?",
   ].map((prompt) => (
     <button
       key={prompt}
@@ -392,21 +391,28 @@ export default function DocumentDetailsPage() {
               {asking ? "Thinking..." : "Ask"}
             </button>
           </div>
-
-          <div className="mt-6 space-y-4">
-            {messages.map((message, index) => (
-              <div key={index} className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}>
-                <div
-                  className={`max-w-[80%] rounded-2xl px-4 py-3 ${
-                    message.role === "user" ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-800"
-                  }`}
-                >
-                  <p className="text-sm whitespace-pre-wrap">{formatMessage(message.content)}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-
+<div className="mt-6 space-y-4">
+  {messages.map((message, index) => (
+    <div
+      key={index}
+      className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}
+    >
+      <div
+        className={`max-w-[94%] rounded-2xl px-3.5 py-2.5 sm:max-w-[80%] sm:px-4 sm:py-3 ${
+          message.role === "user"
+            ? "bg-blue-600 text-white"
+            : "bg-slate-100 text-slate-800"
+        }`}
+      >
+        {message.role === "user" ? (
+          <p className="text-sm break-words">{message.content}</p>
+        ) : (
+          <ChatText text={message.content} />
+        )}
+      </div>
+    </div>
+  ))}
+</div>
           {messages.length === 0 && (
             <div className="text-center py-10 text-slate-500">
               Ask your first question about this document 🤖
