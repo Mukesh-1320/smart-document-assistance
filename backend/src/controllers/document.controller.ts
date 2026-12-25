@@ -168,23 +168,38 @@ export const deleteDocument = async (req: Request, res: Response) => {
       });
     }
 
-    fs.unlinkSync(document.filePath);
+    // TODO: Verify the authenticated user owns this document
+    // before deleting either the file or database record.
+
+    try {
+      await fs.promises.unlink(document.filePath);
+    } catch (error: any) {
+      if (error.code === "ENOENT") {
+        console.warn(
+          `File already missing: ${document.filePath}`
+        );
+      } else {
+        throw error;
+      }
+    }
 
     await document.deleteOne();
 
     return res.status(200).json({
       success: true,
-      message: "Document deleted",
+      message: "Document deleted successfully",
     });
   } catch (error) {
+    console.error("Delete document error:", error);
+
     return res.status(500).json({
       success: false,
-      message: "Server Error",
+      message: "Failed to delete document",
     });
   }
 };
 
-//Download document
+// Download document
 export const downloadDocument = async (req: Request, res: Response) => {
   try {
     const document = await Document.findById(req.params.id);
@@ -196,13 +211,47 @@ export const downloadDocument = async (req: Request, res: Response) => {
       });
     }
 
-    return res.download(document.filePath, document.title);
+    // TODO: Verify the authenticated user owns this document
+    // before serving the file.
+
+    try {
+      await fs.promises.access(
+        document.filePath,
+        fs.constants.R_OK
+      );
+    } catch (error: any) {
+      if (error.code === "ENOENT") {
+        return res.status(404).json({
+          success: false,
+          message: "Document file is no longer available",
+        });
+      }
+
+      throw error;
+    }
+
+    res.download(
+      document.filePath,
+      document.title,
+      (error) => {
+        if (error) {
+          console.error("Download error:", error);
+
+          if (!res.headersSent) {
+            res.status(500).json({
+              success: false,
+              message: "Document download failed",
+            });
+          }
+        }
+      }
+    );
   } catch (error) {
-    console.error(error);
+    console.error("Download document error:", error);
 
     return res.status(500).json({
       success: false,
-      message: "Server Error",
+      message: "Failed to download document",
     });
   }
 };

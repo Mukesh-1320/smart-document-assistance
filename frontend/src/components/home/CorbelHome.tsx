@@ -17,7 +17,6 @@ import {
   useReducedMotion,
   useScroll,
   useSpring,
-  useTransform,
 } from "framer-motion";
 import {
   ArrowRight,
@@ -47,7 +46,6 @@ import {
   BACK,
   EXPO,
   Land,
-  Segmented,
   hueFromString,
 } from "@/components/dashboard/CorbelPrimitives";
 import { useCorbelTheme } from "@/components/dashboard/useCorbelTheme";
@@ -330,17 +328,54 @@ const FLOATING_CHIPS: {
 ];
 
 /* =========================================================================
-   Animated Background Layer (Parallax Orbs + Cursor Grid + Floating Chips)
+   Mobile-Safe Responsive Pill Tabs (Never overlaps on narrow viewports)
+   ========================================================================= */
+function PillTabs<T extends string>({
+  label,
+  items,
+  value,
+  onChange,
+}: {
+  label: string;
+  items: { id: T; label: string }[];
+  value: T;
+  onChange: (next: T) => void;
+}) {
+  return (
+    <div
+      role="tablist"
+      aria-label={label}
+      className="flex w-full flex-wrap items-center gap-1.5 rounded-[18px] bg-[var(--cb-well)] p-1.5 sm:inline-flex sm:w-auto sm:flex-nowrap sm:rounded-full sm:p-1"
+    >
+      {items.map((item) => {
+        const active = item.id === value;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            onClick={() => onChange(item.id)}
+            className={`relative inline-flex h-8 items-center justify-center rounded-full px-3 text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer sm:px-3.5 sm:text-[12.5px] ${
+              active
+                ? "bg-[var(--cb-surface)] text-[var(--cb-text)] shadow-sm"
+                : "cb-muted hover:text-[var(--cb-text)]"
+            }`}
+          >
+            {item.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/* =========================================================================
+   Lightweight GPU-Friendly Background (Zero filter:blur, Zero scroll jank)
    ========================================================================= */
 function AmbientBackdrop() {
   const reduce = useReducedMotion();
-  const { scrollY } = useScroll();
-
-  const orb1Y = useTransform(scrollY, [0, 1400], [0, -140]);
-  const orb2Y = useTransform(scrollY, [0, 1400], [0, 110]);
-  const gridY = useTransform(scrollY, [0, 1600], [0, -90]);
-  const chipsOpacity = useTransform(scrollY, [0, 520], [1, 0]);
-  const chipsY = useTransform(scrollY, [0, 520], [0, -70]);
+  const [hasFinePointer, setHasFinePointer] = useState(false);
 
   const mouseX = useMotionValue(-400);
   const mouseY = useMotionValue(-400);
@@ -349,6 +384,10 @@ function AmbientBackdrop() {
 
   useEffect(() => {
     if (reduce) return;
+    const fine = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+    setHasFinePointer(fine);
+    if (!fine) return;
+
     const onMove = (e: globalThis.PointerEvent) => {
       mouseX.set(e.clientX);
       mouseY.set(e.clientY);
@@ -357,109 +396,80 @@ function AmbientBackdrop() {
     return () => window.removeEventListener("pointermove", onMove);
   }, [mouseX, mouseY, reduce]);
 
-  const cursorSpotlight = useMotionTemplate`radial-gradient(460px circle at ${smoothX}px ${smoothY}px, color-mix(in srgb, var(--cb-primary-2) 22%, transparent), transparent 72%)`;
+  const cursorSpotlight = useMotionTemplate`radial-gradient(460px circle at ${smoothX}px ${smoothY}px, color-mix(in srgb, var(--cb-primary-2) 20%, transparent), transparent 72%)`;
 
   return (
     <div
-      className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
+      className="pointer-events-none fixed inset-0 -z-10 overflow-hidden contain-strict"
       aria-hidden="true"
     >
-      {/* 1. Corbel Drifting Color Mesh with Scroll Parallax */}
-      <motion.div
-        style={reduce ? undefined : { y: orb1Y }}
-        animate={
-          reduce
-            ? undefined
-            : {
-                x: [0, 55, -25, 0],
-                scale: [1, 1.09, 0.96, 1],
-              }
-        }
-        transition={{ duration: 22, repeat: Infinity, ease: "easeInOut" }}
-        className="absolute -left-[16vmax] -top-[20vmax] h-[56vmax] w-[56vmax] rounded-full opacity-95 blur-[68px]"
-        aria-hidden="true"
-      >
-        <div
-          className="h-full w-full rounded-full"
-          style={{
-            background:
-              "radial-gradient(closest-side, var(--cb-mesh-a), transparent)",
-          }}
-        />
-      </motion.div>
-
-      <motion.div
-        style={reduce ? undefined : { y: orb2Y }}
-        animate={
-          reduce
-            ? undefined
-            : {
-                x: [0, -60, 28, 0],
-                scale: [1, 1.12, 0.95, 1],
-              }
-        }
-        transition={{ duration: 28, repeat: Infinity, ease: "easeInOut" }}
-        className="absolute -bottom-[24vmax] -right-[18vmax] h-[64vmax] w-[64vmax] rounded-full opacity-95 blur-[72px]"
-      >
-        <div
-          className="h-full w-full rounded-full"
-          style={{
-            background:
-              "radial-gradient(closest-side, var(--cb-mesh-b), transparent)",
-          }}
-        />
-      </motion.div>
-
+      {/* 1. Pure Radial Gradient Orbs (Soft look without expensive filter: blur) */}
       <motion.div
         animate={
-          reduce
+          reduce || !hasFinePointer
             ? undefined
-            : {
-                x: [0, -45, 35, 0],
-                y: [0, 48, -22, 0],
-                scale: [1, 0.92, 1.08, 1],
-              }
+            : { x: [0, 48, -20, 0], y: [0, 32, -16, 0] }
         }
-        transition={{ duration: 19, repeat: Infinity, ease: "easeInOut" }}
-        className="absolute right-[8vmax] -top-[14vmax] h-[44vmax] w-[44vmax] rounded-full opacity-90 blur-[64px]"
-      >
-        <div
-          className="h-full w-full rounded-full"
-          style={{
-            background:
-              "radial-gradient(closest-side, var(--cb-mesh-c), transparent)",
-          }}
-        />
-      </motion.div>
-
-      {/* 2. Subtle Architectural Hairline Grid with Scroll Drift */}
-      <motion.div
+        transition={{ duration: 24, repeat: Infinity, ease: "easeInOut" }}
+        className="absolute -left-[22vmax] -top-[24vmax] h-[68vmax] w-[68vmax] rounded-full opacity-85 will-change-transform"
         style={{
-          y: reduce ? 0 : gridY,
-          backgroundImage:
-            "radial-gradient(circle, color-mix(in srgb, var(--cb-text) 16%, transparent) 1px, transparent 1px)",
-          backgroundSize: "28px 28px",
-          maskImage:
-            "radial-gradient(ellipse 85% 70% at 50% 25%, #000 35%, transparent 100%)",
-          WebkitMaskImage:
-            "radial-gradient(ellipse 85% 70% at 50% 25%, #000 35%, transparent 100%)",
+          background:
+            "radial-gradient(circle at center, var(--cb-mesh-a) 0%, transparent 66%)",
         }}
-        className="absolute -inset-y-24 inset-x-0 opacity-55"
       />
 
-      {/* 3. Soft Cursor-Following Ambient Light */}
-      {!reduce && (
+      <motion.div
+        animate={
+          reduce || !hasFinePointer
+            ? undefined
+            : { x: [0, -52, 24, 0], y: [0, -28, 18, 0] }
+        }
+        transition={{ duration: 30, repeat: Infinity, ease: "easeInOut" }}
+        className="absolute -bottom-[28vmax] -right-[22vmax] h-[74vmax] w-[74vmax] rounded-full opacity-85 will-change-transform"
+        style={{
+          background:
+            "radial-gradient(circle at center, var(--cb-mesh-b) 0%, transparent 66%)",
+        }}
+      />
+
+      <motion.div
+        animate={
+          reduce || !hasFinePointer
+            ? undefined
+            : { x: [0, -36, 28, 0], y: [0, 38, -18, 0] }
+        }
+        transition={{ duration: 20, repeat: Infinity, ease: "easeInOut" }}
+        className="absolute right-[2vmax] -top-[18vmax] h-[54vmax] w-[54vmax] rounded-full opacity-75 will-change-transform"
+        style={{
+          background:
+            "radial-gradient(circle at center, var(--cb-mesh-c) 0%, transparent 66%)",
+        }}
+      />
+
+      {/* 2. Static Hairline Dot Grid (Zero scroll repaint) */}
+      <div
+        style={{
+          backgroundImage:
+            "radial-gradient(circle, color-mix(in srgb, var(--cb-text) 14%, transparent) 1px, transparent 1px)",
+          backgroundSize: "28px 28px",
+          maskImage:
+            "radial-gradient(ellipse 85% 65% at 50% 22%, #000 30%, transparent 100%)",
+          WebkitMaskImage:
+            "radial-gradient(ellipse 85% 65% at 50% 22%, #000 30%, transparent 100%)",
+        }}
+        className="absolute inset-0 opacity-50"
+      />
+
+      {/* 3. Desktop-Only Cursor Spotlight */}
+      {!reduce && hasFinePointer && (
         <motion.div
           style={{ background: cursorSpotlight }}
           className="absolute inset-0 opacity-85"
         />
       )}
 
-      {/* 4. Floating Peripheral Glass Document Chips (XL screens, hero only) */}
-      <motion.div
-        style={reduce ? undefined : { opacity: chipsOpacity, y: chipsY }}
-        className="hidden 2xl:block"
-      >
+      {/* 4. Floating Peripheral Glass Document Chips (2XL desktop only) */}
+      <div className="hidden 2xl:block">
         {FLOATING_CHIPS.map((chip) => {
           const Icon = chip.icon;
           return (
@@ -481,7 +491,7 @@ function AmbientBackdrop() {
                 repeat: Infinity,
                 ease: "easeInOut",
               }}
-              className={`cb-pane absolute ${chip.pos} flex items-center gap-2.5 rounded-full py-2 pl-2.5 pr-3.5 text-xs font-semibold`}
+              className={`cb-pane absolute ${chip.pos} flex items-center gap-2.5 rounded-full py-2 pl-2.5 pr-3.5 text-xs font-semibold will-change-transform`}
             >
               <span className="cb-well grid h-7 w-7 place-items-center rounded-full text-[var(--cb-primary)]">
                 <Icon size={14} />
@@ -493,7 +503,7 @@ function AmbientBackdrop() {
             </motion.div>
           );
         })}
-      </motion.div>
+      </div>
     </div>
   );
 }
@@ -506,7 +516,7 @@ function HeroHeading({ lines }: { lines: string[] }) {
   return (
     <h1
       aria-label={lines.join(" ")}
-      className="mx-auto max-w-4xl text-[42px] font-semibold leading-[1.03] tracking-[-0.035em] sm:text-6xl lg:text-[72px]"
+      className="mx-auto max-w-4xl text-[40px] font-semibold leading-[1.04] tracking-[-0.035em] sm:text-6xl lg:text-[72px]"
     >
       {lines.map((line) => (
         <span key={line} className="block" aria-hidden="true">
@@ -566,41 +576,39 @@ function InteractiveDemo() {
     <Land
       i={1}
       label="Interactive SmartDocs demo"
-      className="cb-pane overflow-hidden rounded-[28px] text-left"
+      className="cb-pane overflow-hidden rounded-[26px] text-left sm:rounded-[28px]"
     >
       {/* Demo Top Window Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--cb-line)] bg-[var(--cb-surface-2)] px-4 py-3 sm:px-6">
+      <div className="flex flex-col gap-3 border-b border-[var(--cb-line)] bg-[var(--cb-surface-2)] px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div className="flex items-center gap-2">
           <span className="h-2.5 w-2.5 rounded-full bg-[var(--cb-coral)]" />
           <span className="h-2.5 w-2.5 rounded-full bg-[var(--cb-lemon)]" />
           <span className="h-2.5 w-2.5 rounded-full bg-[var(--cb-mint)]" />
-          <span className="cb-faint ml-2 hidden text-xs font-semibold sm:inline">
+          <span className="cb-faint ml-1.5 text-xs font-semibold">
             Interactive Preview
           </span>
         </div>
 
-        <div className="max-w-full overflow-x-auto">
-          <Segmented<DemoDocId>
-            label="Sample document type"
-            items={DEMO_DOCS.map((d) => ({ id: d.id, label: d.tabLabel }))}
-            value={docId}
-            onChange={switchDoc}
-          />
-        </div>
+        <PillTabs<DemoDocId>
+          label="Sample document type"
+          items={DEMO_DOCS.map((d) => ({ id: d.id, label: d.tabLabel }))}
+          value={docId}
+          onChange={switchDoc}
+        />
       </div>
 
       {/* Split Viewer + Grounded Chat */}
       <div className="grid lg:grid-cols-12">
-        {/* Left: Document Reader Pane with Animated Scan Sweep */}
-        <div className="relative overflow-hidden border-b border-[var(--cb-line)] bg-[var(--cb-surface-2)] p-5 sm:p-7 lg:col-span-6 lg:border-b-0 lg:border-r">
+        {/* Left: Document Reader Pane */}
+        <div className="relative overflow-hidden border-b border-[var(--cb-line)] bg-[var(--cb-surface-2)] p-4 sm:p-7 lg:col-span-6 lg:border-b-0 lg:border-r">
           {!reduce && (
             <motion.div
               key={scanTick}
               aria-hidden="true"
               initial={{ y: "-10%", opacity: 0.85 }}
               animate={{ y: "120%", opacity: 0 }}
-              transition={{ duration: 1.05, ease: EXPO }}
-              className="pointer-events-none absolute inset-x-0 top-0 z-10 h-16"
+              transition={{ duration: 0.95, ease: EXPO }}
+              className="pointer-events-none absolute inset-x-0 top-0 z-10 h-14"
               style={{
                 background:
                   "linear-gradient(180deg, transparent, color-mix(in srgb, var(--cb-primary) 18%, transparent), transparent)",
@@ -611,7 +619,7 @@ function InteractiveDemo() {
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
+            <div className="flex min-w-0 items-center gap-2.5">
               <span
                 className="cb-thumb h-8 w-8 rounded-[10px]"
                 style={
@@ -623,11 +631,13 @@ function InteractiveDemo() {
               >
                 <FileText size={15} />
               </span>
-              <div>
-                <p className="text-[13.5px] font-semibold">
+              <div className="min-w-0">
+                <p className="truncate text-[13.5px] font-semibold">
                   {currentDoc.fileName}
                 </p>
-                <p className="cb-faint text-[11.5px]">{currentDoc.sourceMeta}</p>
+                <p className="cb-faint truncate text-[11.5px]">
+                  {currentDoc.sourceMeta}
+                </p>
               </div>
             </div>
             <span className="cb-well cb-muted rounded-full px-2.5 py-0.5 text-[11px] font-semibold">
@@ -638,31 +648,25 @@ function InteractiveDemo() {
           <AnimatePresence mode="wait">
             <motion.div
               key={currentDoc.id}
-              initial={{ opacity: 0, y: 10 }}
+              initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.32, ease: BACK }}
-              className="mt-5 space-y-2 text-[14px] leading-7 cb-muted"
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.28, ease: BACK }}
+              className="mt-5 space-y-2 text-[13.5px] leading-6 cb-muted sm:text-[14px] sm:leading-7"
             >
               {currentDoc.lines.map((line, i) => {
                 const highlighted = done && i === currentQA.line;
                 return (
-                  <motion.p
+                  <p
                     key={line}
-                    animate={
-                      highlighted
-                        ? { x: 4, scale: 1.01 }
-                        : { x: 0, scale: 1 }
-                    }
-                    transition={{ duration: 0.35, ease: BACK }}
-                    className={`rounded-[14px] px-3.5 py-2 transition-colors duration-500 ${
+                    className={`rounded-[14px] px-3.5 py-2 transition-colors duration-300 ${
                       highlighted
                         ? "bg-[var(--cb-primary-soft)] font-medium text-[var(--cb-primary-ink)] shadow-[inset_3px_0_0_var(--cb-primary)]"
                         : ""
                     }`}
                   >
                     {line}
-                  </motion.p>
+                  </p>
                 );
               })}
             </motion.div>
@@ -670,9 +674,9 @@ function InteractiveDemo() {
         </div>
 
         {/* Right: AI Chat Pane */}
-        <div className="flex flex-col justify-between p-5 sm:p-7 lg:col-span-6">
+        <div className="flex flex-col justify-between p-4 sm:p-7 lg:col-span-6">
           <div className="space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <span className="cb-faint inline-flex items-center gap-1.5 text-xs font-semibold">
                 <MessageSquare size={13} aria-hidden="true" />
                 SmartDocs Assistant
@@ -686,30 +690,28 @@ function InteractiveDemo() {
             <AnimatePresence mode="wait">
               <motion.div
                 key={`${currentDoc.id}-${currentQA.q}`}
-                initial={{ opacity: 0, y: 10, scale: 0.96 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -6, scale: 0.97 }}
-                transition={{ duration: 0.28, ease: BACK }}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.24, ease: BACK }}
                 className="flex justify-end"
               >
-                <p className="w-fit max-w-[85%] rounded-[20px] rounded-br-[6px] bg-[var(--cb-pill)] px-4 py-2.5 text-[13.5px] font-medium text-[var(--cb-on-pill)]">
+                <p className="w-fit max-w-[90%] rounded-[20px] rounded-br-[6px] bg-[var(--cb-pill)] px-4 py-2.5 text-[13.5px] font-medium text-[var(--cb-on-pill)]">
                   {currentQA.q}
                 </p>
               </motion.div>
             </AnimatePresence>
 
             <div
-              className="min-h-[126px] rounded-[20px] rounded-bl-[6px] bg-[var(--cb-surface-2)] p-4 text-[14px] leading-7 shadow-[inset_0_0_0_1px_var(--cb-line)]"
+              className="min-h-[120px] rounded-[20px] rounded-bl-[6px] bg-[var(--cb-surface-2)] p-4 text-[13.5px] leading-6 shadow-[inset_0_0_0_1px_var(--cb-line)] sm:text-[14px] sm:leading-7"
               aria-live="polite"
               aria-busy={!done}
             >
               <p>
                 {words.slice(0, count).join(" ")}
                 {!done && (
-                  <motion.span
-                    animate={{ opacity: [1, 0.2, 1] }}
-                    transition={{ duration: 0.8, repeat: Infinity }}
-                    className="ml-1 inline-block h-4 w-1.5 rounded-full bg-[var(--cb-primary)] align-middle"
+                  <span
+                    className="ml-1 inline-block h-4 w-1.5 animate-pulse rounded-full bg-[var(--cb-primary)] align-middle"
                     aria-hidden="true"
                   />
                 )}
@@ -718,9 +720,9 @@ function InteractiveDemo() {
               <AnimatePresence>
                 {done && (
                   <motion.span
-                    initial={{ opacity: 0, y: 6, scale: 0.92 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    transition={{ duration: 0.35, ease: BACK }}
+                    initial={{ opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.28, ease: BACK }}
                     className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[var(--cb-up-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--cb-up)]"
                   >
                     <Check size={11} strokeWidth={2.6} aria-hidden="true" />
@@ -735,24 +737,22 @@ function InteractiveDemo() {
             {currentDoc.qa.map((item, i) => {
               const isActive = i === activeQ;
               return (
-                <motion.button
+                <button
                   key={item.q}
                   type="button"
-                  whileHover={{ y: -1 }}
-                  whileTap={{ scale: 0.97 }}
                   aria-pressed={isActive}
                   onClick={() => {
                     setActiveQ(i);
                     setCount(0);
                   }}
-                  className={`h-8 rounded-full px-3.5 text-[12.5px] font-semibold transition-colors cursor-pointer ${
+                  className={`h-8 rounded-full px-3.5 text-xs font-semibold transition-colors cursor-pointer sm:text-[12.5px] ${
                     isActive
                       ? "bg-[var(--cb-pill)] text-[var(--cb-on-pill)]"
                       : "cb-muted bg-[var(--cb-glass-2)] shadow-[inset_0_0_0_1px_var(--cb-line-2)] hover:bg-[var(--cb-glass-3)] hover:text-[var(--cb-text)]"
                   }`}
                 >
                   {item.q}
-                </motion.button>
+                </button>
               );
             })}
           </div>
@@ -771,13 +771,34 @@ function FormatsTicker() {
       aria-label="Supported file formats"
       className="mx-auto max-w-6xl px-4 pb-6 sm:px-6"
     >
-      <div className="cb-pane flex items-center gap-4 overflow-hidden px-5 py-3.5 sm:px-7">
+      <div className="cb-pane flex flex-col gap-3 overflow-hidden px-4 py-4 sm:flex-row sm:items-center sm:gap-4 sm:px-7 sm:py-3.5">
         <span className="cb-faint shrink-0 text-xs font-semibold uppercase tracking-[0.07em]">
           Supported formats
         </span>
 
+        {/* Mobile: clean static wrap (zero scroll-frame cost) */}
+        <ul className="flex flex-wrap gap-2 sm:hidden">
+          {SUPPORTED_FORMATS.map((fmt) => {
+            const Icon = fmt.icon;
+            return (
+              <li
+                key={fmt.label}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[var(--cb-surface-2)] px-3 py-1.5 text-xs font-semibold shadow-[inset_0_0_0_1px_var(--cb-line)]"
+              >
+                <Icon
+                  size={13}
+                  className="text-[var(--cb-primary)]"
+                  aria-hidden="true"
+                />
+                <span>{fmt.label}</span>
+              </li>
+            );
+          })}
+        </ul>
+
+        {/* Desktop: smooth edge-masked marquee */}
         <div
-          className="relative flex-1 overflow-hidden"
+          className="relative hidden flex-1 overflow-hidden sm:block"
           style={{
             maskImage:
               "linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent)",
@@ -786,7 +807,7 @@ function FormatsTicker() {
           }}
         >
           <motion.ul
-            className="flex w-max items-center gap-3"
+            className="flex w-max items-center gap-3 will-change-transform"
             animate={reduce ? undefined : { x: ["0%", "-50%"] }}
             transition={{
               duration: 24,
@@ -834,6 +855,7 @@ function BentoCapabilities() {
   }, [reduce]);
 
   const handleCardGlow = (e: ReactPointerEvent<HTMLElement>) => {
+    if (e.pointerType !== "mouse") return;
     const rect = e.currentTarget.getBoundingClientRect();
     e.currentTarget.style.setProperty("--mx", `${e.clientX - rect.left}px`);
     e.currentTarget.style.setProperty("--my", `${e.clientY - rect.top}px`);
@@ -850,8 +872,8 @@ function BentoCapabilities() {
       <motion.div
         initial={{ opacity: 0, y: 16 }}
         whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, amount: 0.4 }}
-        transition={{ duration: 0.65, ease: EXPO }}
+        viewport={{ once: true, amount: 0.25 }}
+        transition={{ duration: 0.55, ease: EXPO }}
         className="mb-8 flex flex-col justify-between gap-3 sm:flex-row sm:items-end"
       >
         <div>
@@ -872,16 +894,16 @@ function BentoCapabilities() {
         {/* Card 1: Multi-Format Upload (.cb-sky) */}
         <motion.article
           onPointerMove={handleCardGlow}
-          initial={{ opacity: 0, y: 24, scale: 0.985 }}
-          whileInView={{ opacity: 1, y: 0, scale: 1 }}
-          viewport={{ once: true, amount: 0.2 }}
-          transition={{ duration: 0.65, ease: EXPO }}
-          whileHover={{ y: -4, transition: { duration: 0.35, ease: BACK } }}
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.15 }}
+          transition={{ duration: 0.55, ease: EXPO }}
+          whileHover={{ y: -3, transition: { duration: 0.3, ease: BACK } }}
           className="cb-tile cb-sky group relative col-span-12 flex flex-col justify-between gap-5 overflow-hidden p-6 lg:col-span-5"
         >
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+            className="pointer-events-none absolute inset-0 hidden opacity-0 transition-opacity duration-300 group-hover:opacity-100 md:block"
             style={{
               background:
                 "radial-gradient(240px circle at var(--mx) var(--my), rgba(255,255,255,0.34), transparent 70%)",
@@ -889,30 +911,22 @@ function BentoCapabilities() {
           />
 
           <div className="relative flex items-start justify-between gap-3">
-            <motion.span
-              whileHover={{ rotate: -8, scale: 1.08 }}
-              className="cb-well grid h-11 w-11 place-items-center rounded-2xl"
-            >
+            <span className="cb-well grid h-11 w-11 place-items-center rounded-2xl">
               <UploadCloud size={20} aria-hidden="true" />
-            </motion.span>
+            </span>
             <span className="cb-well rounded-full px-2.5 py-0.5 text-[11px] font-semibold">
               Drag &amp; Drop
             </span>
           </div>
 
           <div className="cb-well relative flex flex-wrap gap-2 rounded-[16px] p-3.5">
-            {["PDF", "DOCX", "XLSX", "PPTX", "PNG", "JPG"].map((ext, i) => (
-              <motion.span
+            {["PDF", "DOCX", "XLSX", "PPTX", "PNG", "JPG"].map((ext) => (
+              <span
                 key={ext}
-                initial={{ opacity: 0, y: 8 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.4, ease: BACK, delay: 0.1 + i * 0.05 }}
-                whileHover={{ y: -2, scale: 1.06 }}
                 className="rounded-full bg-[var(--cb-surface)] px-2.5 py-1 text-[11px] font-bold tracking-wide"
               >
                 {ext}
-              </motion.span>
+              </span>
             ))}
           </div>
 
@@ -930,16 +944,16 @@ function BentoCapabilities() {
         {/* Card 2: Grounded AI Chat (.cb-ocean) */}
         <motion.article
           onPointerMove={handleCardGlow}
-          initial={{ opacity: 0, y: 24, scale: 0.985 }}
-          whileInView={{ opacity: 1, y: 0, scale: 1 }}
-          viewport={{ once: true, amount: 0.2 }}
-          transition={{ duration: 0.65, ease: EXPO, delay: 0.08 }}
-          whileHover={{ y: -4, transition: { duration: 0.35, ease: BACK } }}
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.15 }}
+          transition={{ duration: 0.55, ease: EXPO, delay: 0.06 }}
+          whileHover={{ y: -3, transition: { duration: 0.3, ease: BACK } }}
           className="cb-ocean group relative col-span-12 flex flex-col justify-between gap-5 overflow-hidden p-6 lg:col-span-7"
         >
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+            className="pointer-events-none absolute inset-0 hidden opacity-0 transition-opacity duration-300 group-hover:opacity-100 md:block"
             style={{
               background:
                 "radial-gradient(280px circle at var(--mx) var(--my), rgba(255,255,255,0.14), transparent 70%)",
@@ -956,27 +970,15 @@ function BentoCapabilities() {
           </div>
 
           <div className="relative grid gap-2.5 rounded-[18px] bg-white/10 p-4 text-[13px]">
-            <motion.div
-              initial={{ opacity: 0, x: 16 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.5, ease: BACK, delay: 0.15 }}
-              className="ml-auto rounded-2xl rounded-br-sm bg-white px-3.5 py-2 font-semibold text-[#14202a]"
-            >
+            <div className="ml-auto rounded-2xl rounded-br-sm bg-white px-3.5 py-2 font-semibold text-[#14202a]">
               Summarize the key findings in 3 bullets
-            </motion.div>
-            <motion.div
-              initial={{ opacity: 0, x: -16 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.55, ease: BACK, delay: 0.3 }}
-              className="w-fit max-w-[92%] rounded-2xl rounded-bl-sm bg-white/15 px-3.5 py-2.5 leading-relaxed"
-            >
+            </div>
+            <div className="w-fit max-w-[92%] rounded-2xl rounded-bl-sm bg-white/15 px-3.5 py-2.5 leading-relaxed">
               • Revenue grew 24% YoY across all regions.
               <br />
               • Supply costs are the primary risk to next year&apos;s margin.
               <br />• New warehouse opens in spring to expand capacity.
-            </motion.div>
+            </div>
           </div>
 
           <div className="relative">
@@ -990,14 +992,14 @@ function BentoCapabilities() {
           </div>
         </motion.article>
 
-        {/* Card 3: Built-in OCR with Live Scanner Sweep (.cb-mint) */}
+        {/* Card 3: Built-in OCR (.cb-mint) */}
         <motion.article
           onPointerMove={handleCardGlow}
-          initial={{ opacity: 0, y: 24, scale: 0.985 }}
-          whileInView={{ opacity: 1, y: 0, scale: 1 }}
-          viewport={{ once: true, amount: 0.2 }}
-          transition={{ duration: 0.65, ease: EXPO, delay: 0.12 }}
-          whileHover={{ y: -4, transition: { duration: 0.35, ease: BACK } }}
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.15 }}
+          transition={{ duration: 0.55, ease: EXPO, delay: 0.1 }}
+          whileHover={{ y: -3, transition: { duration: 0.3, ease: BACK } }}
           className="cb-tile cb-mint group relative col-span-12 flex flex-col justify-between gap-4 overflow-hidden p-6 md:col-span-4"
         >
           <div className="relative flex items-center justify-between gap-3">
@@ -1005,7 +1007,6 @@ function BentoCapabilities() {
               <ScanText size={19} aria-hidden="true" />
             </span>
 
-            {/* Animated OCR Scanner Mini-Visual */}
             <div
               className="cb-well relative h-12 w-24 overflow-hidden rounded-[12px] p-2"
               aria-hidden="true"
@@ -1017,13 +1018,13 @@ function BentoCapabilities() {
               </div>
               {!reduce && (
                 <motion.span
-                  animate={{ y: [-6, 46, -6] }}
+                  animate={{ y: [-4, 42, -4] }}
                   transition={{
                     duration: 2.8,
                     repeat: Infinity,
                     ease: "easeInOut",
                   }}
-                  className="absolute inset-x-1 top-0 h-0.5 rounded-full bg-[var(--cb-primary)] shadow-[0_0_8px_var(--cb-primary)]"
+                  className="absolute inset-x-1 top-0 h-0.5 rounded-full bg-[var(--cb-primary)] will-change-transform"
                 />
               )}
             </div>
@@ -1040,14 +1041,14 @@ function BentoCapabilities() {
           </div>
         </motion.article>
 
-        {/* Card 4: Global Vault Search with Live Cycling Queries (.cb-pane) */}
+        {/* Card 4: Global Vault Search (.cb-pane) */}
         <motion.article
           onPointerMove={handleCardGlow}
-          initial={{ opacity: 0, y: 24, scale: 0.985 }}
-          whileInView={{ opacity: 1, y: 0, scale: 1 }}
-          viewport={{ once: true, amount: 0.2 }}
-          transition={{ duration: 0.65, ease: EXPO, delay: 0.16 }}
-          whileHover={{ y: -4, transition: { duration: 0.35, ease: BACK } }}
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.15 }}
+          transition={{ duration: 0.55, ease: EXPO, delay: 0.14 }}
+          whileHover={{ y: -3, transition: { duration: 0.3, ease: BACK } }}
           className="cb-pane group relative col-span-12 flex flex-col justify-between gap-4 overflow-hidden p-6 md:col-span-4"
         >
           <div className="flex items-center gap-2 rounded-full bg-[var(--cb-surface-2)] px-3.5 py-2 text-xs shadow-[inset_0_0_0_1px_var(--cb-line)]">
@@ -1056,28 +1057,19 @@ function BentoCapabilities() {
               <AnimatePresence mode="wait">
                 <motion.span
                   key={activeSearch.query}
-                  initial={{ opacity: 0, y: 8 }}
+                  initial={{ opacity: 0, y: 6 }}
                   animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -8 }}
-                  transition={{ duration: 0.3, ease: BACK }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.25, ease: BACK }}
                   className="cb-muted block truncate font-medium"
                 >
                   {activeSearch.query}
                 </motion.span>
               </AnimatePresence>
             </div>
-            <AnimatePresence mode="wait">
-              <motion.span
-                key={activeSearch.hits}
-                initial={{ opacity: 0, scale: 0.85 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.85 }}
-                transition={{ duration: 0.25 }}
-                className="shrink-0 rounded-full bg-[var(--cb-primary-soft)] px-2 py-0.5 text-[10.5px] font-bold text-[var(--cb-primary-ink)]"
-              >
-                {activeSearch.hits}
-              </motion.span>
-            </AnimatePresence>
+            <span className="shrink-0 rounded-full bg-[var(--cb-primary-soft)] px-2 py-0.5 text-[10.5px] font-bold text-[var(--cb-primary-ink)]">
+              {activeSearch.hits}
+            </span>
           </div>
 
           <div>
@@ -1091,14 +1083,14 @@ function BentoCapabilities() {
           </div>
         </motion.article>
 
-        {/* Card 5: Workspace Analytics with Rising Animated Bars (.cb-lemon) */}
+        {/* Card 5: Workspace Analytics (.cb-lemon) */}
         <motion.article
           onPointerMove={handleCardGlow}
-          initial={{ opacity: 0, y: 24, scale: 0.985 }}
-          whileInView={{ opacity: 1, y: 0, scale: 1 }}
-          viewport={{ once: true, amount: 0.2 }}
-          transition={{ duration: 0.65, ease: EXPO, delay: 0.2 }}
-          whileHover={{ y: -4, transition: { duration: 0.35, ease: BACK } }}
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.15 }}
+          transition={{ duration: 0.55, ease: EXPO, delay: 0.18 }}
+          whileHover={{ y: -3, transition: { duration: 0.3, ease: BACK } }}
           className="cb-tile cb-lemon group relative col-span-12 flex flex-col justify-between gap-4 overflow-hidden p-6 md:col-span-4"
         >
           <div className="flex items-end justify-between">
@@ -1112,18 +1104,18 @@ function BentoCapabilities() {
                   className="cb-well relative h-full w-2.5 overflow-hidden rounded-full"
                 >
                   <motion.span
-                    className="absolute inset-x-0 bottom-0 rounded-full"
+                    className="absolute inset-0 origin-bottom rounded-full"
                     style={{
                       background:
                         i === 4 ? "var(--cb-primary)" : "var(--cb-c2)",
                     }}
-                    initial={{ height: "0%" }}
-                    whileInView={{ height: `${h}%` }}
+                    initial={{ scaleY: 0 }}
+                    whileInView={{ scaleY: h / 100 }}
                     viewport={{ once: true }}
                     transition={{
-                      duration: 0.85,
+                      duration: 0.75,
                       ease: EXPO,
-                      delay: 0.25 + i * 0.08,
+                      delay: 0.15 + i * 0.06,
                     }}
                   />
                 </span>
@@ -1153,8 +1145,8 @@ function WorkflowSection() {
       aria-label="How SmartDocs works"
       className="mx-auto max-w-6xl scroll-mt-24 px-4 py-12 sm:px-6 sm:py-16"
     >
-      <div className="cb-pane relative overflow-hidden p-6 sm:p-9">
-        <div className="mb-8 max-w-xl">
+      <div className="cb-pane relative overflow-hidden p-5 sm:p-9">
+        <div className="mb-7 max-w-xl">
           <p className="cb-faint text-xs font-semibold uppercase tracking-[0.08em]">
             How it works
           </p>
@@ -1163,7 +1155,6 @@ function WorkflowSection() {
           </h2>
         </div>
 
-        {/* Animated Step Progress Line (Desktop) */}
         <div
           aria-hidden="true"
           className="pointer-events-none relative mb-5 hidden h-[2px] w-full overflow-hidden rounded-full bg-[var(--cb-line)] md:block"
@@ -1172,7 +1163,7 @@ function WorkflowSection() {
             initial={{ scaleX: 0 }}
             whileInView={{ scaleX: 1 }}
             viewport={{ once: true, amount: 0.5 }}
-            transition={{ duration: 1.15, ease: EXPO, delay: 0.15 }}
+            transition={{ duration: 0.95, ease: EXPO, delay: 0.1 }}
             className="block h-full origin-left bg-gradient-to-r from-[var(--cb-primary-2)] via-[var(--cb-primary)] to-[var(--cb-c3)]"
           />
         </div>
@@ -1183,11 +1174,10 @@ function WorkflowSection() {
             return (
               <motion.div
                 key={item.step}
-                initial={{ opacity: 0, y: 22, scale: 0.98 }}
-                whileInView={{ opacity: 1, y: 0, scale: 1 }}
-                viewport={{ once: true, amount: 0.25 }}
-                transition={{ duration: 0.65, ease: EXPO, delay: i * 0.12 }}
-                whileHover={{ y: -4, transition: { duration: 0.3, ease: BACK } }}
+                initial={{ opacity: 0, y: 18 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.2 }}
+                transition={{ duration: 0.55, ease: EXPO, delay: i * 0.09 }}
                 className="flex flex-col justify-between gap-4 rounded-[20px] bg-[var(--cb-surface-2)] p-5 shadow-[inset_0_0_0_1px_var(--cb-line)]"
               >
                 <div className="flex items-center justify-between">
@@ -1229,7 +1219,7 @@ function UseCasesSection() {
       aria-label="Use cases"
       className="mx-auto max-w-6xl scroll-mt-24 px-4 py-12 sm:px-6 sm:py-16"
     >
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+      <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <p className="cb-faint text-xs font-semibold uppercase tracking-[0.08em]">
             Built for every desk
@@ -1239,36 +1229,34 @@ function UseCasesSection() {
           </h2>
         </div>
 
-        <div className="max-w-full overflow-x-auto">
-          <Segmented<UseCaseId>
-            label="Use case"
-            items={USE_CASES.map((u) => ({ id: u.id, label: u.label }))}
-            value={selected}
-            onChange={setSelected}
-          />
-        </div>
+        <PillTabs<UseCaseId>
+          label="Use case"
+          items={USE_CASES.map((u) => ({ id: u.id, label: u.label }))}
+          value={selected}
+          onChange={setSelected}
+        />
       </div>
 
       <AnimatePresence mode="wait">
         <motion.div
           key={active.id}
-          initial={{ opacity: 0, y: 14 }}
+          initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -10 }}
-          transition={{ duration: 0.35, ease: BACK }}
+          exit={{ opacity: 0, y: -8 }}
+          transition={{ duration: 0.28, ease: BACK }}
           className="grid grid-cols-12 gap-4"
         >
           {/* Main Use Case Details */}
-          <div className="cb-pane col-span-12 flex flex-col justify-between gap-6 p-6 sm:p-8 lg:col-span-8">
+          <div className="cb-pane col-span-12 flex flex-col justify-between gap-6 p-5 sm:p-8 lg:col-span-8">
             <div>
               <div className="inline-flex items-center gap-2 rounded-full bg-[var(--cb-primary-soft)] px-3 py-1 text-xs font-semibold text-[var(--cb-primary-ink)]">
                 <Icon size={14} aria-hidden="true" />
                 {active.label}
               </div>
-              <h3 className="mt-4 text-2xl font-semibold tracking-[-0.02em]">
+              <h3 className="mt-4 text-xl font-semibold tracking-[-0.02em] sm:text-2xl">
                 {active.headline}
               </h3>
-              <p className="cb-muted mt-2 text-[14.5px] leading-relaxed">
+              <p className="cb-muted mt-2 text-[14px] leading-relaxed sm:text-[14.5px]">
                 {active.summary}
               </p>
             </div>
@@ -1278,12 +1266,9 @@ function UseCasesSection() {
                 Popular questions asked
               </p>
               <div className="grid gap-2">
-                {active.prompts.map((prompt, i) => (
-                  <motion.div
+                {active.prompts.map((prompt) => (
+                  <div
                     key={prompt}
-                    initial={{ opacity: 0, x: -10 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ duration: 0.35, ease: BACK, delay: i * 0.06 }}
                     className="flex items-center gap-2.5 rounded-[14px] bg-[var(--cb-surface-2)] px-4 py-2.5 text-[13.5px] font-medium shadow-[inset_0_0_0_1px_var(--cb-line)]"
                   >
                     <Zap
@@ -1292,7 +1277,7 @@ function UseCasesSection() {
                       aria-hidden="true"
                     />
                     <span>{prompt}</span>
-                  </motion.div>
+                  </div>
                 ))}
               </div>
             </div>
@@ -1300,37 +1285,29 @@ function UseCasesSection() {
 
           {/* Side Highlight Tile */}
           <div
-            className={`cb-tile cb-${active.tone} col-span-12 flex flex-col justify-between gap-6 p-6 sm:p-8 lg:col-span-4`}
+            className={`cb-tile cb-${active.tone} col-span-12 flex flex-col justify-between gap-6 p-5 sm:p-8 lg:col-span-4`}
           >
             <div>
               <p className="cb-muted text-xs font-semibold uppercase tracking-[0.06em]">
                 Typical files
               </p>
               <ul className="mt-3 space-y-2">
-                {active.files.map((file, i) => (
-                  <motion.li
+                {active.files.map((file) => (
+                  <li
                     key={file}
-                    initial={{ opacity: 0, x: 10 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ duration: 0.35, ease: BACK, delay: i * 0.06 }}
                     className="cb-well flex items-center gap-2.5 rounded-[12px] px-3 py-2 text-[13px] font-semibold"
                   >
                     <FileText size={14} aria-hidden="true" />
                     <span className="truncate">{file}</span>
-                  </motion.li>
+                  </li>
                 ))}
               </ul>
             </div>
 
             <div className="border-t border-dashed border-[var(--cb-line-2)] pt-4">
-              <motion.p
-                initial={{ opacity: 0, scale: 0.9 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ duration: 0.4, ease: BACK }}
-                className="text-[36px] font-semibold leading-none tracking-[-0.03em]"
-              >
+              <p className="text-[36px] font-semibold leading-none tracking-[-0.03em]">
                 {active.metricValue}
-              </motion.p>
+              </p>
               <p className="cb-muted mt-1.5 text-[13px] leading-snug">
                 {active.metricLabel}
               </p>
@@ -1347,13 +1324,7 @@ function UseCasesSection() {
    ========================================================================= */
 export default function CorbelHome() {
   const { theme, palette, toggleTheme } = useCorbelTheme();
-  const reduce = useReducedMotion();
   const { scrollYProgress } = useScroll();
-  const smoothProgress = useSpring(scrollYProgress, {
-    stiffness: 180,
-    damping: 30,
-    restDelta: 0.001,
-  });
 
   return (
     <MotionConfig reducedMotion="user">
@@ -1362,23 +1333,19 @@ export default function CorbelHome() {
         data-palette={palette}
         className={`${font.className} cb relative isolate min-h-screen w-full overflow-x-clip`}
       >
-        {/* Multi-layer Animated Background */}
+        {/* Lightweight Animated Background */}
         <AmbientBackdrop />
 
-        {/* Sticky Navbar — Night Mode Toggle Only + Scroll Progress Hairline */}
-        <header className="sticky top-0 z-30 border-b border-[var(--cb-line)] bg-[color-mix(in_srgb,var(--cb-bg)_76%,transparent)] backdrop-blur-xl">
-          <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
+        {/* Sticky Navbar — Night Mode Toggle Only */}
+        <header className="sticky top-0 z-30 border-b border-[var(--cb-line)] bg-[var(--cb-bg)]/95 md:bg-[color-mix(in_srgb,var(--cb-bg)_78%,transparent)] md:backdrop-blur-xl">
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
             <Link
               href="/"
               className="group inline-flex items-center gap-2.5 rounded-[14px]"
             >
-              <motion.span
-                whileHover={{ rotate: -8, scale: 1.06 }}
-                transition={{ duration: 0.3, ease: BACK }}
-                className="grid h-9 w-9 place-items-center rounded-[12px] bg-[var(--cb-ocean)] text-[#f3f7f8] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.12)]"
-              >
+              <span className="grid h-9 w-9 place-items-center rounded-[12px] bg-[var(--cb-ocean)] text-[#f3f7f8] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.12)]">
                 <Layers size={17} aria-hidden="true" />
-              </motion.span>
+              </span>
               <span className="text-[17px] font-bold tracking-[-0.02em]">
                 SmartDocs AI
               </span>
@@ -1415,10 +1382,8 @@ export default function CorbelHome() {
             </nav>
 
             <div className="flex items-center gap-2">
-              <motion.button
+              <button
                 type="button"
-                whileHover={{ scale: 1.06 }}
-                whileTap={{ scale: 0.94 }}
                 onClick={(e) => toggleTheme(e.currentTarget)}
                 aria-label={
                   theme === "dark"
@@ -1428,19 +1393,8 @@ export default function CorbelHome() {
                 title={theme === "dark" ? "Light mode" : "Night mode"}
                 className="cb-btn h-9 w-9 !p-0"
               >
-                <AnimatePresence mode="wait" initial={false}>
-                  <motion.span
-                    key={theme}
-                    initial={{ rotate: -45, opacity: 0, scale: 0.7 }}
-                    animate={{ rotate: 0, opacity: 1, scale: 1 }}
-                    exit={{ rotate: 45, opacity: 0, scale: 0.7 }}
-                    transition={{ duration: 0.25, ease: BACK }}
-                    className="inline-flex"
-                  >
-                    {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
-                  </motion.span>
-                </AnimatePresence>
-              </motion.button>
+                {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
+              </button>
 
               <Link href="/login" className="cb-btn h-9 px-4 text-[13px]">
                 Sign in
@@ -1455,11 +1409,11 @@ export default function CorbelHome() {
             </div>
           </div>
 
-          {/* Scroll Progress Hairline */}
+          {/* Direct GPU-Composited Scroll Progress Bar */}
           <motion.div
             aria-hidden="true"
-            style={{ scaleX: smoothProgress }}
-            className="h-[2px] w-full origin-left bg-[var(--cb-primary)] opacity-75"
+            style={{ scaleX: scrollYProgress }}
+            className="h-[2px] w-full origin-left bg-[var(--cb-primary)] opacity-75 will-change-transform"
           />
         </header>
 
@@ -1469,10 +1423,10 @@ export default function CorbelHome() {
           className="mx-auto max-w-6xl scroll-mt-24 px-4 pb-14 pt-12 text-center sm:px-6 md:pt-18"
         >
           <motion.div
-            initial={{ opacity: 0, y: 10, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            transition={{ duration: 0.55, ease: EXPO }}
-            className="mb-6 inline-flex h-8 items-center gap-2 rounded-full bg-[var(--cb-mint)] pl-3 pr-3.5 text-[12.5px] font-semibold text-[#14202a] [.cb[data-palette=mono][data-theme=dark]_&]:bg-[var(--cb-glass-2)] [.cb[data-palette=mono][data-theme=dark]_&]:text-[var(--cb-text)] [.cb[data-palette=mono]:not([data-theme=dark])_&]:shadow-[inset_0_0_0_1px_var(--cb-line)]"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45, ease: EXPO }}
+            className="mb-6 inline-flex h-8 items-center gap-2 rounded-full bg-[var(--cb-mint)] pl-3 pr-3.5 text-[12px] font-semibold text-[#14202a] sm:text-[12.5px] [.cb[data-palette=mono][data-theme=dark]_&]:bg-[var(--cb-glass-2)] [.cb[data-palette=mono][data-theme=dark]_&]:text-[var(--cb-text)] [.cb[data-palette=mono]:not([data-theme=dark])_&]:shadow-[inset_0_0_0_1px_var(--cb-line)]"
           >
             <span
               className="cb-ping relative h-[7px] w-[7px] rounded-full bg-current"
@@ -1484,9 +1438,9 @@ export default function CorbelHome() {
           <HeroHeading lines={["Stop reading.", "Start asking."]} />
 
           <motion.p
-            initial={{ opacity: 0, y: 12 }}
+            initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.65, ease: EXPO, delay: 0.16 }}
+            transition={{ duration: 0.55, ease: EXPO, delay: 0.14 }}
             className="cb-muted mx-auto mb-8 mt-5 max-w-2xl text-base leading-7 sm:text-lg sm:leading-8"
           >
             Upload PDFs, Word docs, spreadsheets, presentations, or scanned
@@ -1495,43 +1449,33 @@ export default function CorbelHome() {
           </motion.p>
 
           <motion.div
-            initial={{ opacity: 0, y: 12 }}
+            initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.65, ease: EXPO, delay: 0.24 }}
+            transition={{ duration: 0.55, ease: EXPO, delay: 0.2 }}
             className="flex flex-wrap items-center justify-center gap-3"
           >
-            <motion.div whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }}>
-              <Link
-                href="/register"
-                className="cb-btn cb-btn-ink group relative h-12 overflow-hidden px-7 text-[14.5px]"
-              >
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-y-0 -left-1/3 w-1/3 -skew-x-12 bg-white/20 transition-all duration-700 group-hover:left-[125%] motion-reduce:hidden"
-                />
-                <span className="relative">Try SmartDocs Free</span>
-                <ArrowRight
-                  size={16}
-                  aria-hidden="true"
-                  className="relative transition-transform group-hover:translate-x-0.5"
-                />
-              </Link>
-            </motion.div>
+            <Link
+              href="/register"
+              className="cb-btn cb-btn-ink group relative h-12 overflow-hidden px-7 text-[14.5px]"
+            >
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 -left-1/3 w-1/3 -skew-x-12 bg-white/20 transition-all duration-700 group-hover:left-[125%] motion-reduce:hidden"
+              />
+              <span className="relative">Try SmartDocs Free</span>
+              <ArrowRight
+                size={16}
+                aria-hidden="true"
+                className="relative transition-transform group-hover:translate-x-0.5"
+              />
+            </Link>
 
-            <motion.div whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }}>
-              <Link href="/login" className="cb-btn h-12 px-6 text-[14.5px]">
-                Sign in to Workspace
-              </Link>
-            </motion.div>
+            <Link href="/login" className="cb-btn h-12 px-6 text-[14.5px]">
+              Sign in to Workspace
+            </Link>
           </motion.div>
 
-          {/* Compact Trust & Capability Row */}
-          <motion.ul
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.6, delay: 0.34 }}
-            className="cb-faint mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-semibold"
-          >
+          <ul className="cb-faint mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-semibold">
             <li className="inline-flex items-center gap-1.5">
               <ShieldCheck size={14} className="text-[var(--cb-up)]" />
               Private account vault
@@ -1544,14 +1488,14 @@ export default function CorbelHome() {
               <Lock size={14} className="text-[var(--cb-primary)]" />
               Saved Q&amp;A history per file
             </li>
-          </motion.ul>
+          </ul>
 
-          <div className="mt-12 sm:mt-14">
+          <div className="mt-10 sm:mt-14">
             <InteractiveDemo />
           </div>
         </section>
 
-        {/* Infinite Animated Supported Formats Ticker */}
+        {/* Supported Formats */}
         <FormatsTicker />
 
         {/* Bento Capabilities Grid */}
@@ -1563,36 +1507,24 @@ export default function CorbelHome() {
         {/* Interactive Use Cases */}
         <UseCasesSection />
 
-        {/* Bottom Corbel Ocean CTA with Drifting Ambient Orbs */}
+        {/* Bottom Corbel Ocean CTA */}
         <section className="mx-auto max-w-6xl px-4 pb-20 pt-8 sm:px-6">
-          <motion.div
-            initial={{ opacity: 0, y: 24, scale: 0.985 }}
-            whileInView={{ opacity: 1, y: 0, scale: 1 }}
-            viewport={{ once: true, amount: 0.3 }}
-            transition={{ duration: 0.75, ease: EXPO }}
-            className="cb-ocean relative overflow-hidden rounded-[28px] px-6 py-14 text-center sm:px-12 sm:py-16"
-          >
-            <motion.span
+          <div className="cb-ocean relative overflow-hidden rounded-[28px] px-6 py-14 text-center sm:px-12 sm:py-16">
+            <span
               aria-hidden="true"
-              animate={
-                reduce
-                  ? undefined
-                  : { x: [0, 36, -18, 0], y: [0, -24, 18, 0], scale: [1, 1.15, 0.95, 1] }
-              }
-              transition={{ duration: 14, repeat: Infinity, ease: "easeInOut" }}
-              className="pointer-events-none absolute -right-16 -top-16 h-72 w-72 rounded-full opacity-25 blur-3xl"
-              style={{ background: "var(--cb-oc-1)" }}
+              className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full opacity-25"
+              style={{
+                background:
+                  "radial-gradient(circle, var(--cb-oc-1) 0%, transparent 70%)",
+              }}
             />
-            <motion.span
+            <span
               aria-hidden="true"
-              animate={
-                reduce
-                  ? undefined
-                  : { x: [0, -30, 22, 0], y: [0, 22, -16, 0], scale: [1, 0.92, 1.12, 1] }
-              }
-              transition={{ duration: 17, repeat: Infinity, ease: "easeInOut" }}
-              className="pointer-events-none absolute -bottom-20 -left-16 h-64 w-64 rounded-full opacity-20 blur-3xl"
-              style={{ background: "var(--cb-oc-2)" }}
+              className="pointer-events-none absolute -bottom-20 -left-16 h-64 w-64 rounded-full opacity-20"
+              style={{
+                background:
+                  "radial-gradient(circle, var(--cb-oc-2) 0%, transparent 70%)",
+              }}
             />
 
             <span className="cb-well relative mb-4 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold">
@@ -1607,33 +1539,25 @@ export default function CorbelHome() {
               of reading into instant answers.
             </p>
             <div className="relative mt-8 flex flex-wrap justify-center gap-3">
-              <motion.div whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }}>
-                <Link
-                  href="/register"
-                  className="group relative inline-flex h-12 items-center gap-2 overflow-hidden rounded-full bg-[#f3f7f8] px-7 text-[14.5px] font-semibold text-[#14202a] shadow-lg transition-colors hover:bg-white"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-y-0 -left-1/3 w-1/3 -skew-x-12 bg-black/10 transition-all duration-700 group-hover:left-[125%] motion-reduce:hidden"
-                  />
-                  <span className="relative">Create Free Account</span>
-                  <ArrowRight
-                    size={16}
-                    aria-hidden="true"
-                    className="relative transition-transform group-hover:translate-x-0.5"
-                  />
-                </Link>
-              </motion.div>
-              <motion.div whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }}>
-                <Link
-                  href="/login"
-                  className="inline-flex h-12 items-center gap-2 rounded-full border border-white/25 bg-white/10 px-6 text-[14.5px] font-semibold text-[#f3f7f8] transition-colors hover:bg-white/20"
-                >
-                  Sign in
-                </Link>
-              </motion.div>
+              <Link
+                href="/register"
+                className="group relative inline-flex h-12 items-center gap-2 overflow-hidden rounded-full bg-[#f3f7f8] px-7 text-[14.5px] font-semibold text-[#14202a] shadow-lg transition-colors hover:bg-white"
+              >
+                <span className="relative">Create Free Account</span>
+                <ArrowRight
+                  size={16}
+                  aria-hidden="true"
+                  className="relative transition-transform group-hover:translate-x-0.5"
+                />
+              </Link>
+              <Link
+                href="/login"
+                className="inline-flex h-12 items-center gap-2 rounded-full border border-white/25 bg-white/10 px-6 text-[14.5px] font-semibold text-[#f3f7f8] transition-colors hover:bg-white/20"
+              >
+                Sign in
+              </Link>
             </div>
-          </motion.div>
+          </div>
         </section>
 
         {/* Footer */}
