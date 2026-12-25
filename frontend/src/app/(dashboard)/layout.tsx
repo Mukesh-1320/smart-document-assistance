@@ -3,11 +3,14 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ReactNode, Suspense, useEffect, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { Menu, X, Layers } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { Layers, Menu, Moon, Sun, X } from "lucide-react";
 import Sidebar, { type User } from "@/components/layout/Sidebar";
 import AuthGuard from "@/components/auth/AuthGuard";
 import api from "@/lib/axios";
+import { EXPO } from "@/components/dashboard/CorbelPrimitives";
+import { useCorbelTheme } from "@/components/dashboard/useCorbelTheme";
+import "@/components/dashboard/corbel.css";
 
 export default function DashboardLayout({
   children,
@@ -15,6 +18,7 @@ export default function DashboardLayout({
   children: ReactNode;
 }) {
   const router = useRouter();
+  const { theme, palette, toggleTheme } = useCorbelTheme();
   const [user, setUser] = useState<User | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -36,6 +40,16 @@ export default function DashboardLayout({
     };
   }, []);
 
+  // Close mobile drawer on Escape
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [mobileOpen]);
+
   // The backend clears the httpOnly cookie
   const logout = async () => {
     try {
@@ -44,32 +58,59 @@ export default function DashboardLayout({
       console.warn("Logout request failed:", error);
     } finally {
       setUser(null);
+      setMobileOpen(false);
       router.replace("/login");
     }
   };
 
   return (
     <AuthGuard>
-      <div className="min-h-screen w-full flex flex-col lg:flex-row bg-[#F4F7FB]">
-        {/* Mobile Top Bar */}
-        <header className="lg:hidden sticky top-0 z-30 flex items-center justify-between px-4 py-3.5 bg-white/90 backdrop-blur-md border-b border-slate-200/80">
-          <Link href="/dashboard" className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-linear-to-br from-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-sm">
-              <Layers className="w-4 h-4" />
-            </div>
-            <span className="text-base font-bold text-slate-900">SmartDocs</span>
+      <div
+        data-theme={theme}
+        data-palette={palette}
+        className="cb flex min-h-screen w-full flex-col lg:flex-row"
+      >
+        {/* Mobile Frosted Top Bar */}
+        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-[var(--cb-line)] bg-[var(--cb-glass-2)] px-4 py-3 backdrop-blur-xl lg:hidden">
+          <Link
+            href="/dashboard"
+            className="inline-flex items-center gap-2.5 rounded-[12px]"
+          >
+            <span className="grid h-9 w-9 place-items-center rounded-[11px] bg-[var(--cb-pill)] text-[var(--cb-on-pill)]">
+              <Layers size={16} aria-hidden="true" />
+            </span>
+            <span className="text-[16px] font-bold tracking-[-0.02em]">
+              SmartDocs
+            </span>
           </Link>
 
-          <button
-            onClick={() => setMobileOpen(true)}
-            aria-label="Open menu"
-            className="p-2 rounded-lg text-slate-600 hover:bg-slate-100 transition-colors"
-          >
-            <Menu className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={(e) => toggleTheme(e.currentTarget)}
+              aria-label={
+                theme === "dark"
+                  ? "Switch to light theme"
+                  : "Switch to dark theme"
+              }
+              className="cb-btn h-9 w-9 p-0"
+            >
+              {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setMobileOpen(true)}
+              aria-label="Open menu"
+              aria-expanded={mobileOpen}
+              className="cb-btn h-9 w-9 p-0"
+            >
+              <Menu size={17} />
+            </button>
+          </div>
         </header>
 
-        {/* Mobile Slide-Over Sidebar */}
+        {/* Mobile Corbel Floating Drawer */}
         <AnimatePresence>
           {mobileOpen && (
             <>
@@ -77,22 +118,27 @@ export default function DashboardLayout({
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
+                transition={{ duration: 0.22 }}
                 onClick={() => setMobileOpen(false)}
-                className="fixed inset-0 z-40 bg-slate-900/25 backdrop-blur-xs lg:hidden"
+                className="fixed inset-0 z-40 bg-[rgba(14,24,32,.32)] backdrop-blur-[6px] [.cb[data-theme=dark]_&]:bg-black/60 lg:hidden"
               />
-              <motion.aside
-                initial={{ x: "-100%" }}
+              <motion.div
+                role="dialog"
+                aria-modal="true"
+                aria-label="Navigation menu"
+                initial={{ x: "-105%" }}
                 animate={{ x: 0 }}
-                exit={{ x: "-100%" }}
-                transition={{ type: "spring", stiffness: 360, damping: 32 }}
-                className="fixed inset-y-0 left-0 z-50 w-72 bg-white shadow-2xl border-r border-slate-200/80 lg:hidden"
+                exit={{ x: "-105%" }}
+                transition={{ duration: 0.45, ease: EXPO }}
+                className="cb-float fixed bottom-2.5 left-2.5 top-2.5 z-50 w-[min(288px,calc(100vw-20px))] overflow-hidden rounded-[26px] lg:hidden"
               >
                 <button
+                  type="button"
                   onClick={() => setMobileOpen(false)}
                   aria-label="Close menu"
-                  className="absolute top-5 right-4 p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+                  className="cb-muted absolute right-3.5 top-5 z-20 grid h-8 w-8 place-items-center rounded-full transition-colors hover:bg-[var(--cb-well)] hover:text-[var(--cb-text)] cursor-pointer"
                 >
-                  <X className="w-5 h-5" />
+                  <X size={17} aria-hidden="true" />
                 </button>
                 <Suspense fallback={null}>
                   <Sidebar
@@ -101,20 +147,20 @@ export default function DashboardLayout({
                     onNavigate={() => setMobileOpen(false)}
                   />
                 </Suspense>
-              </motion.aside>
+              </motion.div>
             </>
           )}
         </AnimatePresence>
 
-        {/* Desktop Sticky Sidebar */}
-        <aside className="hidden lg:block sticky top-0 h-screen w-64 shrink-0 bg-white/95 backdrop-blur-xl border-r border-slate-200/80 shadow-[4px_0_24px_rgba(15,23,42,0.02)]">
+        {/* Desktop Sticky Sidebar Rail */}
+       <div className="sticky top-0 z-20 hidden h-screen w-64 shrink-0 lg:block">
           <Suspense fallback={null}>
             <Sidebar user={user} onLogout={logout} />
           </Suspense>
-        </aside>
+        </div>
 
-        {/* Main Content: your Dashboard and Documents pages show here */}
-        <main className="flex-1 min-w-0 min-h-screen">{children}</main>
+        {/* Main Content */}
+        <main className="min-h-screen min-w-0 flex-1">{children}</main>
       </div>
     </AuthGuard>
   );
