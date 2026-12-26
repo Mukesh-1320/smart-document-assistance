@@ -9,6 +9,7 @@ import {
   FileText,
   Layers,
   LayoutDashboard,
+  Loader2,
   LogOut,
   MessageSquare,
 } from "lucide-react";
@@ -27,7 +28,8 @@ export interface User {
 
 interface SidebarProps {
   user: User | null;
-  onLogout: () => void;
+  onLogout: () => void | Promise<void>;
+  loggingOut?: boolean;
   onNavigate?: () => void;
 }
 
@@ -37,7 +39,12 @@ const navItems = [
   { label: "Feedback", href: "/feedback", icon: MessageSquare },
 ];
 
-export default function Sidebar({ user, onLogout, onNavigate }: SidebarProps) {
+export default function Sidebar({
+  user,
+  onLogout,
+  loggingOut = false,
+  onNavigate,
+}: SidebarProps) {
   const pathname = usePathname();
   const { theme, palette } = useCorbelTheme();
   const [avatarFailed, setAvatarFailed] = useState(false);
@@ -53,7 +60,7 @@ export default function Sidebar({ user, onLogout, onNavigate }: SidebarProps) {
     <aside
       data-theme={theme}
       data-palette={palette}
-      className="cb relative flex h-full w-full flex-col justify-between border-r border-[var(--cb-line)] px-4 py-6 transition-colors duration-300"
+      className="cb relative flex h-full w-full flex-col justify-between border-r border-(--cb-line) px-4 py-6 transition-colors duration-300"
       style={{
         background: "color-mix(in srgb, var(--cb-surface) 84%, var(--cb-bg))",
       }}
@@ -62,13 +69,19 @@ export default function Sidebar({ user, onLogout, onNavigate }: SidebarProps) {
       <div>
         <Link
           href="/dashboard"
-          onClick={onNavigate}
+          onClick={(e) => {
+            if (loggingOut) {
+              e.preventDefault();
+              return;
+            }
+            onNavigate?.();
+          }}
           className="group mb-8 flex items-center gap-3 rounded-[14px] px-2 py-1 transition-opacity hover:opacity-90"
         >
           <motion.span
-            whileHover={{ rotate: -6, scale: 1.05 }}
+            whileHover={loggingOut ? undefined : { rotate: -6, scale: 1.05 }}
             transition={{ duration: 0.35, ease: EXPO }}
-            className="grid h-10 w-10 flex-none place-items-center rounded-[13px] bg-[var(--cb-ocean)] text-[#f3f7f8] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.12)] transition-colors duration-300"
+            className="grid h-10 w-10 flex-none place-items-center rounded-[13px] bg-(--cb-ocean) text-[#f3f7f8] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.12)] transition-colors duration-300"
           >
             <Layers size={18} aria-hidden="true" />
           </motion.span>
@@ -88,7 +101,12 @@ export default function Sidebar({ user, onLogout, onNavigate }: SidebarProps) {
           </span>
         </div>
 
-        <nav aria-label="Primary navigation" className="space-y-1">
+        <nav
+          aria-label="Primary navigation"
+          className={`space-y-1 transition-opacity ${
+            loggingOut ? "pointer-events-none opacity-60" : ""
+          }`}
+        >
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive =
@@ -99,19 +117,26 @@ export default function Sidebar({ user, onLogout, onNavigate }: SidebarProps) {
               <Link
                 key={item.href}
                 href={item.href}
-                onClick={onNavigate}
+                tabIndex={loggingOut ? -1 : undefined}
+                onClick={(e) => {
+                  if (loggingOut) {
+                    e.preventDefault();
+                    return;
+                  }
+                  onNavigate?.();
+                }}
                 aria-current={isActive ? "page" : undefined}
                 className={`group relative flex items-center justify-between rounded-full px-3.5 py-2.5 text-[13.5px] font-semibold transition-colors ${
                   isActive
                     ? "text-[#f3f7f8]"
-                    : "cb-muted hover:bg-[var(--cb-well)] hover:text-[var(--cb-text)]"
+                    : "cb-muted hover:bg-(--cb-well) hover:text-(--cb-text)"
                 }`}
               >
                 {isActive && (
                   <motion.span
                     layoutId="cb-sidebar-active-pill"
                     transition={{ duration: 0.45, ease: EXPO }}
-                    className="absolute inset-0 rounded-full bg-[var(--cb-ocean)] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.12)]"
+                    className="absolute inset-0 rounded-full bg-(--cb-ocean) shadow-[inset_0_0_0_1px_rgba(255,255,255,0.12)]"
                   />
                 )}
 
@@ -122,7 +147,7 @@ export default function Sidebar({ user, onLogout, onNavigate }: SidebarProps) {
                     className={
                       isActive
                         ? "text-[#f3f7f8]"
-                        : "cb-faint transition-colors group-hover:text-[var(--cb-text)]"
+                        : "cb-faint transition-colors group-hover:text-(--cb-text)"
                     }
                   />
                   <span>{item.label}</span>
@@ -144,9 +169,9 @@ export default function Sidebar({ user, onLogout, onNavigate }: SidebarProps) {
       </div>
 
       {/* Bottom: Profile + Logout */}
-      <div className="space-y-2 border-t border-[var(--cb-line)] pt-4">
+      <div className="space-y-2 border-t border-(--cb-line) pt-4">
         {user?.name && (
-          <div className="flex items-center gap-3 rounded-[16px] bg-[var(--cb-well)] px-3 py-2.5">
+          <div className="flex items-center gap-3 rounded-[16px] bg-(--cb-well) px-3 py-2.5">
             <span
               className="cb-thumb h-9 w-9 overflow-hidden rounded-full text-xs"
               style={{ ["--h" as string]: String(userHue) } as CSSProperties}
@@ -178,12 +203,26 @@ export default function Sidebar({ user, onLogout, onNavigate }: SidebarProps) {
         <motion.button
           type="button"
           onClick={onLogout}
-          whileHover={{ x: 2 }}
-          whileTap={{ scale: 0.98 }}
-          className="cb-muted flex w-full items-center gap-3 rounded-full px-3.5 py-2.5 text-[13.5px] font-semibold transition-colors hover:bg-[var(--cb-down-soft)] hover:text-[var(--cb-down)] cursor-pointer"
+          disabled={loggingOut}
+          aria-busy={loggingOut}
+          whileHover={loggingOut ? undefined : { x: 2 }}
+          whileTap={loggingOut ? undefined : { scale: 0.98 }}
+          className={`flex w-full items-center gap-3 rounded-full px-3.5 py-2.5 text-[13.5px] font-semibold transition-colors ${
+            loggingOut
+              ? "cursor-wait bg-(--cb-down-soft) text-(--cb-down)"
+              : "cb-muted cursor-pointer hover:bg-(--cb-down-soft) hover:text-(--cb-down)"
+          }`}
         >
-          <LogOut size={16} aria-hidden="true" />
-          <span>Log out</span>
+          {loggingOut ? (
+            <Loader2
+              size={16}
+              className="shrink-0 animate-spin"
+              aria-hidden="true"
+            />
+          ) : (
+            <LogOut size={16} className="shrink-0" aria-hidden="true" />
+          )}
+          <span>{loggingOut ? "Logging out..." : "Log out"}</span>
         </motion.button>
       </div>
     </aside>

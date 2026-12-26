@@ -17,13 +17,11 @@ import {
 import {
   AlertCircle,
   ArrowLeft,
-  Calendar,
   Check,
   Copy,
   Download,
   FileWarning,
   Loader2,
-  MessageSquare,
   Moon,
   Send,
   Sparkles,
@@ -34,12 +32,9 @@ import ChatText from "@/components/ChatText";
 import {
   BACK,
   EXPO,
-  Land,
-  RiseTitle,
   formatDate,
   hueFromString,
   initialsOf,
-  relTimeFromDate,
   type CorbelPalette,
   type CorbelTheme,
 } from "@/components/dashboard/CorbelPrimitives";
@@ -83,13 +78,6 @@ interface CorbelDocumentDetailsProps {
   onAskQuestion: (question: string) => Promise<boolean>;
 }
 
-const PALETTES: { id: CorbelPalette; label: string; dot: string }[] = [
-  { id: "pastel", label: "Pastel", dot: "#8ec3ea" },
-  { id: "ocean", label: "Ocean", dot: "#173f5f" },
-  { id: "sage", label: "Sage", dot: "#2f6b4f" },
-  { id: "mono", label: "Mono", dot: "#121212" },
-];
-
 const QUICK_PROMPTS = [
   "Summarize this document",
   "Give me key points",
@@ -108,32 +96,6 @@ function getFileTypeLabel(fileType?: string, title = "") {
   return "DOCUMENT";
 }
 
-function getStatusTokens(status?: string) {
-  const s = (status || "").toLowerCase();
-  if (["complete", "ready", "processed", "active"].some((k) => s.includes(k))) {
-    return { bg: "var(--cb-up-soft)", fg: "var(--cb-up)", dot: "var(--cb-up)" };
-  }
-  if (s.includes("pending") || s.includes("process")) {
-    return {
-      bg: "var(--cb-warn-soft)",
-      fg: "var(--cb-warn)",
-      dot: "var(--cb-warn)",
-    };
-  }
-  if (s.includes("fail") || s.includes("error")) {
-    return {
-      bg: "var(--cb-down-soft)",
-      fg: "var(--cb-down)",
-      dot: "var(--cb-down)",
-    };
-  }
-  return {
-    bg: "var(--cb-primary-soft)",
-    fg: "var(--cb-primary-ink)",
-    dot: "var(--cb-primary)",
-  };
-}
-
 function DetailsSkeleton({
   theme,
   palette,
@@ -145,7 +107,7 @@ function DetailsSkeleton({
     <div
       data-theme={theme}
       data-palette={palette}
-      className="cb relative isolate min-h-screen w-full overflow-x-clip px-4 py-6 sm:px-6 lg:px-8"
+      className="cb relative isolate flex h-[calc(100dvh-61px)] w-full flex-col overflow-hidden p-3 sm:p-5 lg:h-dvh lg:p-6"
     >
       <div
         className="cb-mesh pointer-events-none absolute inset-0 -z-10 overflow-hidden"
@@ -155,10 +117,9 @@ function DetailsSkeleton({
         <i />
         <i />
       </div>
-      <div className="mx-auto max-w-[100rem] animate-pulse space-y-4">
-        <div className="h-9 w-40 rounded-full bg-[var(--cb-glass-2)]" />
-        <div className="cb-pane h-32" />
-        <div className="cb-pane h-[560px]" />
+      <div className="mx-auto flex h-full w-full max-w-[78rem] animate-pulse flex-col gap-3">
+        <div className="cb-pane h-16 shrink-0" />
+        <div className="cb-pane flex-1" />
       </div>
     </div>
   );
@@ -178,7 +139,7 @@ export default function CorbelDocumentDetails({
   onAskQuestion,
 }: CorbelDocumentDetailsProps) {
   const reduce = useReducedMotion();
-  const { theme, palette, setPalette, toggleTheme } = useCorbelTheme();
+  const { theme, palette, toggleTheme } = useCorbelTheme();
   const inputRef = useRef<HTMLInputElement>(null);
   const chatScrollRef = useRef<HTMLDivElement>(null);
 
@@ -209,7 +170,7 @@ export default function CorbelDocumentDetails({
       <div
         data-theme={theme}
         data-palette={palette}
-        className="cb relative isolate flex min-h-screen w-full items-center justify-center p-6"
+        className="cb relative isolate flex h-[calc(100dvh-61px)] w-full items-center justify-center p-6 lg:h-dvh"
       >
         <div
           className="cb-mesh pointer-events-none absolute inset-0 -z-10 overflow-hidden"
@@ -247,16 +208,16 @@ export default function CorbelDocumentDetails({
   }
 
   const fileLabel = getFileTypeLabel(doc.fileType, doc.title);
-  const statusTokens = getStatusTokens(doc.status);
 
   return (
     <MotionConfig reducedMotion="user">
+      {/* Locked viewport height so outer page never scrolls — only chat messages scroll */}
       <div
         data-theme={theme}
         data-palette={palette}
-        className="cb relative isolate min-h-screen w-full min-w-0 overflow-x-clip px-4 py-5 sm:px-6 lg:px-8 lg:py-7"
+        className="cb relative isolate flex h-[calc(100dvh-61px)] w-full min-w-0 flex-col overflow-hidden p-2.5 sm:p-4 lg:h-dvh lg:p-6"
       >
-        {/* Drifting Ambient Mesh */}
+        {/* Ambient Mesh */}
         <div
           className="cb-mesh pointer-events-none absolute inset-0 -z-10 overflow-hidden"
           aria-hidden="true"
@@ -266,43 +227,85 @@ export default function CorbelDocumentDetails({
           <i />
         </div>
 
-        <div className="mx-auto flex w-full max-w-[100rem] flex-col gap-4">
-          {/* Top Bar: Back + Palette/Theme Switcher */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <Link href="/documents" className="cb-btn h-9 px-4 text-[13px]">
-              <ArrowLeft size={15} />
-              Back to Documents
-            </Link>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <div
-                role="group"
-                aria-label="Color palette"
-                className="cb-pane inline-flex items-center gap-1 rounded-full p-1"
+        <div className="mx-auto flex h-full min-h-0 w-full max-w-[78rem] flex-col gap-2.5 sm:gap-3.5">
+          {/* Compact Fixed Document Bar (No palette picker, no bulky title banner) */}
+          <header className="cb-pane flex shrink-0 items-center justify-between gap-2.5 rounded-[18px] px-3 py-2.5 sm:rounded-[22px] sm:px-4 sm:py-3">
+            <div className="flex min-w-0 flex-1 items-center gap-2.5">
+              <Link
+                href="/documents"
+                aria-label="Back to Documents"
+                title="Back to Documents"
+                className="cb-btn h-8 w-8 shrink-0 !p-0 sm:h-9 sm:w-9"
               >
-                {PALETTES.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => setPalette(p.id)}
-                    aria-pressed={palette === p.id}
-                    title={`${p.label} palette`}
-                    className={`inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold transition-colors cursor-pointer ${
-                      palette === p.id
-                        ? "bg-[var(--cb-pill)] text-[var(--cb-on-pill)]"
-                        : "cb-muted hover:text-[var(--cb-text)]"
-                    }`}
-                  >
-                    <span
-                      className="h-2.5 w-2.5 rounded-full border border-black/15"
-                      style={{ background: p.dot }}
-                      aria-hidden="true"
-                    />
-                    <span className="max-sm:hidden">{p.label}</span>
-                  </button>
-                ))}
-              </div>
+                <ArrowLeft size={15} />
+              </Link>
 
+              <span
+                className="cb-thumb hidden h-9 w-9 shrink-0 rounded-[11px] text-xs sm:inline-grid"
+                style={
+                  {
+                    ["--h" as string]: String(hueFromString(doc.title)),
+                  } as CSSProperties
+                }
+                aria-hidden="true"
+              >
+                {initialsOf(doc.title)}
+              </span>
+
+              <div className="min-w-0 flex-1">
+                <h1 className="truncate text-[14px] font-semibold leading-tight sm:text-[15.5px]">
+                  {doc.title}
+                </h1>
+                <div className="mt-0.5 flex items-center gap-2 text-[11px] cb-faint">
+                  <span className="font-semibold text-(--cb-primary-ink)">
+                    {fileLabel}
+                  </span>
+                  {doc.createdAt && (
+                    <span className="truncate">
+                      · {formatDate(doc.createdAt)}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+              <button
+                type="button"
+                onClick={onCopyText}
+                aria-label={copied ? "Copied text" : "Copy extracted text"}
+                title={copied ? "Copied" : "Copy Text"}
+                className="cb-btn h-8 w-8 !p-0 sm:h-9 sm:w-auto sm:!px-3.5 sm:text-xs"
+              >
+                {copied ? (
+                  <Check size={14} className="text-(--cb-up)" />
+                ) : (
+                  <Copy size={14} />
+                )}
+                <span className="hidden sm:inline">
+                  {copied ? "Copied" : "Copy Text"}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onDownload}
+                disabled={downloading}
+                aria-label="Download document"
+                title="Download"
+                className="cb-btn cb-btn-ink h-8 w-8 !p-0 disabled:opacity-60 sm:h-9 sm:w-auto sm:!px-3.5 sm:text-xs"
+              >
+                {downloading ? (
+                  <Loader2 size={14} className="animate-spin" />
+                ) : (
+                  <Download size={14} />
+                )}
+                <span className="hidden sm:inline">
+                  {downloading ? "Saving..." : "Download"}
+                </span>
+              </button>
+
+              {/* Desktop-only theme toggle (mobile navbar already provides one) */}
               <button
                 type="button"
                 onClick={(e) => toggleTheme(e.currentTarget)}
@@ -311,135 +314,35 @@ export default function CorbelDocumentDetails({
                     ? "Switch to light theme"
                     : "Switch to dark theme"
                 }
-                className="cb-btn h-9 w-9 !p-0"
+                className="cb-btn hidden h-9 w-9 !p-0 lg:inline-flex"
               >
-                {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
+                {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
               </button>
             </div>
-          </div>
+          </header>
 
-          {/* Document Header Card */}
-          <Land i={0} className="cb-pane p-5 sm:p-6" label="Document header">
-            <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-              <div className="flex min-w-0 items-start gap-4">
-                <span
-                  className="cb-thumb h-14 w-14 rounded-[16px] text-base"
-                  style={
-                    {
-                      ["--h" as string]: String(hueFromString(doc.title)),
-                    } as CSSProperties
-                  }
-                  aria-hidden="true"
-                >
-                  {initialsOf(doc.title)}
-                </span>
-                <div className="min-w-0 flex-1 space-y-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="cb-well rounded-full px-2.5 py-0.5 text-[11px] font-semibold">
-                      {fileLabel}
-                    </span>
-                    {doc.status && (
-                      <span
-                        className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold capitalize"
-                        style={{
-                          background: statusTokens.bg,
-                          color: statusTokens.fg,
-                        }}
-                      >
-                        <span
-                          className="h-1.5 w-1.5 rounded-full"
-                          style={{ background: statusTokens.dot }}
-                          aria-hidden="true"
-                        />
-                        {doc.status}
-                      </span>
-                    )}
-                    {doc.createdAt && (
-                      <span className="cb-faint inline-flex items-center gap-1.5 text-xs">
-                        <Calendar size={12} aria-hidden="true" />
-                        {formatDate(doc.createdAt)} ·{" "}
-                        {relTimeFromDate(doc.createdAt)}
-                      </span>
-                    )}
-                  </div>
-                  <div className="min-w-0 break-words">
-                    <RiseTitle text={doc.title} />
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={onCopyText}
-                  className="cb-btn max-sm:flex-1"
-                >
-                  {copied ? (
-                    <Check size={16} className="text-[var(--cb-up)]" />
-                  ) : (
-                    <Copy size={16} />
-                  )}
-                  {copied ? "Copied" : "Copy Text"}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={onDownload}
-                  disabled={downloading}
-                  className="cb-btn cb-btn-ink disabled:opacity-60 max-sm:flex-1"
-                >
-                  {downloading ? (
-                    <Loader2 size={16} className="animate-spin" />
-                  ) : (
-                    <Download size={16} />
-                  )}
-                  {downloading ? "Downloading..." : "Download"}
-                </button>
-              </div>
-            </div>
-          </Land>
-
-          {/* Full-Width Corbel Q&A Panel */}
-          <Land
-            i={1}
-            className="cb-pane flex h-[620px] w-full flex-col overflow-hidden"
-            label="Ask About This Document"
+          {/* Fixed Full-Height Chat Workspace */}
+          <section
+            aria-label="Document chat"
+            className="cb-pane flex min-h-0 flex-1 flex-col overflow-hidden rounded-[22px]"
           >
-            <div className="flex flex-wrap items-center gap-2.5 border-b border-[var(--cb-line)] px-5 py-3.5">
-              <span className="cb-well grid h-8 w-8 place-items-center rounded-full text-[var(--cb-primary)]">
-                <MessageSquare size={15} aria-hidden="true" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <h2 className="text-[15px] font-semibold">
-                  Ask About This Document
-                </h2>
-                <p className="cb-faint text-xs">
-                  Answers grounded in this file&apos;s extracted content
-                </p>
-              </div>
-              <span className="rounded-full bg-[var(--cb-primary-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--cb-primary-ink)]">
-                {Math.ceil(messages.length / 2)}{" "}
-                {Math.ceil(messages.length / 2) === 1 ? "turn" : "turns"}
-              </span>
-            </div>
-
-            {/* Chat Thread */}
+            {/* Scrollable Messages Area — ONLY this region scrolls */}
             <div
               ref={chatScrollRef}
-              className="flex-1 space-y-3 overflow-y-auto px-4 py-4 sm:px-5"
+              className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-3.5 py-4 sm:px-5"
             >
               {messages.length === 0 ? (
                 <div className="grid h-full place-items-center text-center">
-                  <div className="grid max-w-sm justify-items-center gap-2">
-                    <span className="cb-well grid h-12 w-12 place-items-center rounded-2xl text-[var(--cb-primary)]">
+                  <div className="grid max-w-sm justify-items-center gap-2 px-2">
+                    <span className="cb-well grid h-12 w-12 place-items-center rounded-2xl text-(--cb-primary)">
                       <Sparkles size={20} />
                     </span>
                     <b className="text-[15px] font-semibold">
-                      Ask your first question
+                      Ask about this document
                     </b>
                     <p className="cb-muted text-[13px]">
-                      Pick a quick prompt below or type anything about{" "}
-                      <span className="font-semibold text-[var(--cb-text)]">
+                      Pick a quick prompt below or ask anything grounded in{" "}
+                      <span className="font-semibold text-(--cb-text)">
                         {doc.title}
                       </span>
                       .
@@ -452,7 +355,7 @@ export default function CorbelDocumentDetails({
                     key={index}
                     initial={{ opacity: 0, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.35, ease: BACK }}
+                    transition={{ duration: 0.3, ease: BACK }}
                     className={`flex ${
                       message.role === "user" ? "justify-end" : "justify-start"
                     }`}
@@ -460,8 +363,8 @@ export default function CorbelDocumentDetails({
                     <div
                       className={`min-w-0 break-words rounded-[20px] px-4 py-2.5 text-[13.5px] leading-relaxed ${
                         message.role === "user"
-                          ? "max-w-[85%] rounded-br-[6px] bg-[var(--cb-pill)] text-[var(--cb-on-pill)] sm:max-w-[70%]"
-                          : "w-full rounded-bl-[6px] bg-[var(--cb-surface-2)] shadow-[inset_0_0_0_1px_var(--cb-line)] sm:w-auto sm:max-w-[82%]"
+                          ? "max-w-[85%] rounded-br-[6px] bg-(--cb-pill) text-(--cb-on-pill) sm:max-w-[70%]"
+                          : "w-full rounded-bl-[6px] bg-(--cb-surface-2) shadow-[inset_0_0_0_1px_var(--cb-line)] sm:w-auto sm:max-w-[82%]"
                       }`}
                     >
                       {message.role === "user" ? (
@@ -480,7 +383,7 @@ export default function CorbelDocumentDetails({
                   animate={{ opacity: 1, y: 0 }}
                   className="flex justify-start"
                 >
-                  <div className="cb-well inline-flex items-center gap-2 rounded-[18px] rounded-bl-[6px] px-3.5 py-2 text-xs font-semibold cb-muted">
+                  <div className="cb-well cb-muted inline-flex items-center gap-2 rounded-[18px] rounded-bl-[6px] px-3.5 py-2 text-xs font-semibold">
                     <Loader2 size={13} className="animate-spin" />
                     Thinking…
                   </div>
@@ -488,59 +391,60 @@ export default function CorbelDocumentDetails({
               )}
             </div>
 
-            {/* Quick Prompt Chips */}
-            <div className="flex flex-wrap gap-1.5 border-t border-[var(--cb-line)] px-4 pt-3 sm:px-5">
-              {QUICK_PROMPTS.map((prompt) => (
-                <button
-                  key={prompt}
-                  type="button"
-                  onClick={() => {
-                    setQuestion(prompt);
-                    inputRef.current?.focus();
-                  }}
-                  className="cb-btn h-8 px-3 text-xs"
-                >
-                  {prompt}
-                </button>
-              ))}
-            </div>
+            {/* Fixed Bottom Dock: Single-Row Scrollable Prompts + Input */}
+            <div className="shrink-0 border-t border-(--cb-line) bg-(--cb-surface-2)">
+              <div className="flex items-center gap-1.5 overflow-x-auto px-3 pt-2.5 pb-1 sm:px-5">
+                {QUICK_PROMPTS.map((prompt) => (
+                  <button
+                    key={prompt}
+                    type="button"
+                    onClick={() => {
+                      setQuestion(prompt);
+                      inputRef.current?.focus();
+                    }}
+                    className="cb-btn h-7 shrink-0 px-3 text-[11.5px]"
+                  >
+                    {prompt}
+                  </button>
+                ))}
+              </div>
 
-            {/* Pill Message Input */}
-            <form
-              onSubmit={handleSubmit}
-              className="flex items-center gap-2 p-3.5 sm:px-5 sm:pb-4"
-            >
-              <label htmlFor="cb-doc-question" className="sr-only">
-                Ask a question about this document
-              </label>
-              <input
-                ref={inputRef}
-                id="cb-doc-question"
-                type="text"
-                value={question}
-                onChange={(e) => setQuestion(e.target.value)}
-                placeholder="Ask a question about this document…"
-                className="cb-input rounded-full px-4 text-[13.5px]"
-              />
-              <button
-                type="submit"
-                disabled={asking || !question.trim()}
-                aria-label="Send question"
-                className="cb-btn cb-btn-ink h-10 w-10 flex-none !p-0 disabled:opacity-45"
+              <form
+                onSubmit={handleSubmit}
+                className="flex items-center gap-2 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5 sm:pb-4"
               >
-                {asking ? (
-                  <Loader2 size={16} className="animate-spin" />
-                ) : (
-                  <Send size={15} />
-                )}
-              </button>
-            </form>
-          </Land>
+                <label htmlFor="cb-doc-question" className="sr-only">
+                  Ask a question about this document
+                </label>
+                <input
+                  ref={inputRef}
+                  id="cb-doc-question"
+                  type="text"
+                  value={question}
+                  onChange={(e) => setQuestion(e.target.value)}
+                  placeholder="Ask a question about this document…"
+                  className="cb-input rounded-full px-4 text-[13.5px]"
+                />
+                <button
+                  type="submit"
+                  disabled={asking || !question.trim()}
+                  aria-label="Send question"
+                  className="cb-btn cb-btn-ink h-10 w-10 flex-none !p-0 disabled:opacity-45"
+                >
+                  {asking ? (
+                    <Loader2 size={16} className="animate-spin" />
+                  ) : (
+                    <Send size={15} />
+                  )}
+                </button>
+              </form>
+            </div>
+          </section>
         </div>
 
-        {/* Corbel Floating Pill Toast */}
+        {/* Floating Pill Toast */}
         <div
-          className="pointer-events-none fixed inset-x-3 bottom-5 z-[90] grid justify-items-center"
+          className="pointer-events-none fixed inset-x-3 bottom-20 z-[90] grid justify-items-center"
           role="status"
           aria-live="polite"
         >
@@ -552,7 +456,7 @@ export default function CorbelDocumentDetails({
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 8, scale: 0.98 }}
                 transition={{ duration: 0.4, ease: BACK }}
-                className="pointer-events-auto flex max-w-[min(420px,calc(100vw-32px))] items-center gap-2.5 rounded-full bg-[var(--cb-pill)] py-2 pl-2 pr-3 text-[13px] font-semibold text-[var(--cb-on-pill)] shadow-[var(--cb-shadow-pop)]"
+                className="pointer-events-auto flex max-w-[min(420px,calc(100vw-32px))] items-center gap-2.5 rounded-full bg-(--cb-pill) py-2 pl-2 pr-3 text-[13px] font-semibold text-(--cb-on-pill) shadow-[var(--cb-shadow-pop)]"
               >
                 <span
                   className="grid h-6 w-6 flex-none place-items-center rounded-full text-[#14202a]"

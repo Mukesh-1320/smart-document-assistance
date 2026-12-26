@@ -21,6 +21,7 @@ export default function DashboardLayout({
   const { theme, palette, toggleTheme } = useCorbelTheme();
   const [user, setUser] = useState<User | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   // Load the current user from the backend (the cookie is sent automatically)
   useEffect(() => {
@@ -40,25 +41,27 @@ export default function DashboardLayout({
     };
   }, []);
 
-  // Close mobile drawer on Escape
+  // Close mobile drawer on Escape (blocked while logging out)
   useEffect(() => {
     if (!mobileOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMobileOpen(false);
+      if (e.key === "Escape" && !loggingOut) setMobileOpen(false);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [mobileOpen]);
+  }, [mobileOpen, loggingOut]);
 
   // The backend clears the httpOnly cookie
   const logout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
+
     try {
       await api.post("/auth/logout");
     } catch (error) {
       console.warn("Logout request failed:", error);
     } finally {
       setUser(null);
-      setMobileOpen(false);
       router.replace("/login");
     }
   };
@@ -71,12 +74,12 @@ export default function DashboardLayout({
         className="cb flex min-h-screen w-full flex-col lg:flex-row"
       >
         {/* Mobile Frosted Top Bar */}
-        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-[var(--cb-line)] bg-[var(--cb-glass-2)] px-4 py-3 backdrop-blur-xl lg:hidden">
+        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-(--cb-line) bg-(--cb-glass-2) px-4 py-3 backdrop-blur-xl lg:hidden">
           <Link
             href="/dashboard"
             className="inline-flex items-center gap-2.5 rounded-[12px]"
           >
-            <span className="grid h-9 w-9 place-items-center rounded-[11px] bg-[var(--cb-pill)] text-[var(--cb-on-pill)]">
+            <span className="grid h-9 w-9 place-items-center rounded-[11px] bg-(--cb-pill) text-(--cb-on-pill)">
               <Layers size={16} aria-hidden="true" />
             </span>
             <span className="text-[16px] font-bold tracking-[-0.02em]">
@@ -119,7 +122,9 @@ export default function DashboardLayout({
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.22 }}
-                onClick={() => setMobileOpen(false)}
+                onClick={() => {
+                  if (!loggingOut) setMobileOpen(false);
+                }}
                 className="fixed inset-0 z-40 bg-[rgba(14,24,32,.32)] backdrop-blur-[6px] [.cb[data-theme=dark]_&]:bg-black/60 lg:hidden"
               />
               <motion.div
@@ -134,9 +139,12 @@ export default function DashboardLayout({
               >
                 <button
                   type="button"
-                  onClick={() => setMobileOpen(false)}
+                  disabled={loggingOut}
+                  onClick={() => {
+                    if (!loggingOut) setMobileOpen(false);
+                  }}
                   aria-label="Close menu"
-                  className="cb-muted absolute right-3.5 top-5 z-20 grid h-8 w-8 place-items-center rounded-full transition-colors hover:bg-[var(--cb-well)] hover:text-[var(--cb-text)] cursor-pointer"
+                  className="cb-muted absolute right-3.5 top-5 z-20 grid h-8 w-8 place-items-center rounded-full transition-colors hover:bg-(--cb-well) hover:text-(--cb-text) disabled:pointer-events-none disabled:opacity-40 cursor-pointer"
                 >
                   <X size={17} aria-hidden="true" />
                 </button>
@@ -144,7 +152,10 @@ export default function DashboardLayout({
                   <Sidebar
                     user={user}
                     onLogout={logout}
-                    onNavigate={() => setMobileOpen(false)}
+                    loggingOut={loggingOut}
+                    onNavigate={() => {
+                      if (!loggingOut) setMobileOpen(false);
+                    }}
                   />
                 </Suspense>
               </motion.div>
@@ -153,14 +164,18 @@ export default function DashboardLayout({
         </AnimatePresence>
 
         {/* Desktop Sticky Sidebar Rail */}
-       <div className="sticky top-0 z-20 hidden h-screen w-64 shrink-0 lg:block">
+        <div className="sticky top-0 z-20 hidden h-screen w-64 shrink-0 lg:block">
           <Suspense fallback={null}>
-            <Sidebar user={user} onLogout={logout} />
+            <Sidebar
+              user={user}
+              onLogout={logout}
+              loggingOut={loggingOut}
+            />
           </Suspense>
         </div>
 
         {/* Main Content */}
-        <main className="min-h-screen min-w-0 flex-1">{children}</main>
+        <main className="min-w-0 flex-1">{children}</main>
       </div>
     </AuthGuard>
   );
