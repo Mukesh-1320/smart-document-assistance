@@ -8,11 +8,10 @@ const googleClient = new OAuth2Client();
 
 const isProduction = process.env.NODE_ENV === "production";
 
-// Cookie options shared by login and logout (they must match exactly)
 const cookieOptions = {
   httpOnly: true,
   secure: isProduction,
-  sameSite: (isProduction ? "none" : "lax") as "none" | "lax",
+  sameSite: "lax" as const,
   path: "/",
 };
 
