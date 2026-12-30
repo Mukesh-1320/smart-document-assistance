@@ -1,16 +1,26 @@
-import mongoose, { Document as MongooseDocument, Schema } from "mongoose";
+import mongoose, {
+  Document as MongooseDocument,
+  Schema,
+} from "mongoose";
 
 export interface IDocument extends MongooseDocument {
   title: string;
   fileName: string;
   fileType: string;
   filePath: string;
+
+  storageProvider?: "local" | "b2";
+  storageKey?: string;
+
   userId: mongoose.Types.ObjectId;
+
   extractedText?: string;
+
   chunks?: {
     text: string;
     embedding: number[];
   }[];
+
   status: string;
   summary?: string;
   keyPoints?: string;
@@ -38,6 +48,17 @@ const documentSchema = new Schema<IDocument>(
       required: true,
     },
 
+    storageProvider: {
+      type: String,
+      enum: ["local", "b2"],
+      default: "local",
+    },
+
+    storageKey: {
+      type: String,
+      default: undefined,
+    },
+
     userId: {
       type: Schema.Types.ObjectId,
       ref: "User",
@@ -61,6 +82,7 @@ const documentSchema = new Schema<IDocument>(
         },
       },
     ],
+
     summary: {
       type: String,
       default: "",
@@ -78,7 +100,10 @@ const documentSchema = new Schema<IDocument>(
   },
   {
     timestamps: true,
-  },
+  }
 );
 
-export default mongoose.model<IDocument>("Document", documentSchema);
+export default mongoose.model<IDocument>(
+  "Document",
+  documentSchema
+);
